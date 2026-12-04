@@ -46,8 +46,11 @@ const assistant = (id: string, text: string, pending = false): ChatMessage => ({
   role: 'assistant'
 })
 
-/** The composer's real selector (use-composer-voice `pendingResponse`). */
-function mount() {
+let rerenderLast: () => void = () => undefined
+
+/** The composer's real selector (use-composer-voice `pendingResponse`). The
+ *  hook's `sessionId` is read from `session` on every render (chat switch). */
+function mount(session: { id: string } = { id: SESSION }) {
   const $messages = atom<ChatMessage[]>([])
 
   const pendingReply = () => {
@@ -80,14 +83,14 @@ function mount() {
     }
   }
 
-  renderHook(
+  const view = renderHook(
     () =>
       useAutoSpeakReplies({
         conversationActive: false,
         failureLabel: 'failed',
         markSpoken,
         pendingReply,
-        sessionId: SESSION
+        sessionId: session.id
       }),
     {
       wrapper: ({ children }) => (
@@ -95,6 +98,8 @@ function mount() {
       )
     }
   )
+
+  rerenderLast = () => view.rerender()
 
   return $messages
 }
@@ -121,6 +126,28 @@ describe('read-aloud: one speaker, muting drops', () => {
     await act(async () => $autoSpeakReplies.set(true))
     await act(async () => $messages.set([user('u1', now() + 1), assistant('a1', 'Listo.', true)]))
     await act(async () => $messages.set([user('u1', now() + 1), assistant('a1', 'Listo.')]))
+    await settle()
+
+    expect(playSpeechText).toHaveBeenCalledTimes(1)
+  })
+
+  it('switching chats while a turn is in flight keeps it: its reply is read on coming back', async () => {
+    const session = { id: SESSION }
+    const $messages = mount(session)
+
+    await act(async () => $autoSpeakReplies.set(true))
+    // Sent while read-aloud is on, then the user looks at another chat.
+    const turn = [user('u1', now())]
+
+    await act(async () => $messages.set(turn))
+    await settle()
+    session.id = 'session-other'
+    await act(async () => rerenderLast())
+    await settle()
+    session.id = SESSION
+    await act(async () => rerenderLast())
+    await act(async () => $messages.set([...turn, assistant('a1', 'Hecho.', true)]))
+    await act(async () => $messages.set([...turn, assistant('a1', 'Hecho.')]))
     await settle()
 
     expect(playSpeechText).toHaveBeenCalledTimes(1)

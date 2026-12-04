@@ -93,6 +93,23 @@ interface UseAutoSpeakReplies {
 // the message's own button keeps playing.
 const autoStartedReplies = new Set<string>()
 
+// When read-aloud was last turned on in this renderer (epoch seconds). Shared by
+// every composer and kept across chat switches and remounts: only turning
+// read-aloud on moves it, so a turn sent before leaving a chat is still read
+// when its reply lands after coming back.
+let readAloudOnSince: number | null = null
+
+$autoSpeakReplies.listen(on => {
+  readAloudOnSince = on ? Date.now() / 1000 : null
+})
+
+function readAloudEnabledAt(): number {
+  // Already on when this renderer started: count from the first composer.
+  readAloudOnSince ??= Date.now() / 1000
+
+  return readAloudOnSince
+}
+
 /**
  * Pure-TTS auto-speak: when `voice.auto_tts` is on, read each completed assistant
  * turn aloud — no dictation, no conversation loop. Never overlaps clips: a reply
@@ -146,7 +163,7 @@ export function useAutoSpeakReplies({
     latest.current.markSpoken()
 
     // Turns sent before this moment are never read (see the hook doc).
-    const enabledAt = Date.now() / 1000
+    const enabledAt = readAloudEnabledAt()
     // Turns another speaker owns. Remembered so a later bubble of the same turn
     // (after a tool call) or the end of the conversation never releases them.
     const droppedTurns = new Set<string>()
