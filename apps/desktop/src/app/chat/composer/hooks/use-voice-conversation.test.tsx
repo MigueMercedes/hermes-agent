@@ -918,6 +918,89 @@ describe('useVoiceConversation tentative capture owns the loop until it settles'
     expect(micHandle.start.mock.calls.length).toBe(startsBefore + 1)
   })
 
+  it('a spoken stop word in a tentative capture cuts the turn and ends the conversation', async () => {
+    const convo = renderConversation({ transcript: 'stop' })
+
+    await act(async () => {
+      await convo.hook.result.current.start()
+    })
+    await enterThinking(convo.hook)
+    await waitFor(() => expect(monitorCalls.length).toBe(1))
+
+    act(() => {
+      monitorCalls[0].onSpeech(false)
+    })
+    await act(async () => {
+      monitorCalls[0].onUtterance?.(new Blob(['x'], { type: 'audio/webm' }))
+    })
+
+    await waitFor(() => expect(convo.onStopWord).toHaveBeenCalledTimes(1))
+    expect(convo.onInterrupt).toHaveBeenCalledTimes(1)
+    expect(convo.onSubmit).toHaveBeenCalledTimes(1)
+    expect(convo.hook.result.current.status).toBe('idle')
+  })
+
+  it('end() while a tentative capture transcribes: nothing is submitted and the mic stays closed', async () => {
+    const { hook, onSubmit, resolveStt } = await captureWithPendingStt()
+    const startsBefore = micHandle.start.mock.calls.length
+
+    await act(async () => {
+      await hook.result.current.end()
+    })
+    await act(async () => {
+      resolveStt('one more thing')
+    })
+    await settle()
+
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(micHandle.start.mock.calls.length).toBe(startsBefore)
+    expect(hook.result.current.status).toBe('idle')
+  })
+
+  it('a confirmed capture cuts a partial spoken reply, waits for an async interrupt, then submits', async () => {
+    $autoSpeakReplies.set(true)
+
+    let partial = false
+
+    const convo = renderConversation({
+      onInterrupt: vi.fn(
+        () =>
+          new Promise<void>(resolve =>
+            setTimeout(() => {
+              convo.hook.rerender({ busy: false })
+              resolve()
+            }, 50)
+          )
+      ),
+      pendingResponse: () => (partial ? { id: 'reply-1', pending: true, text: 'Here is the first part. And' } : null),
+      transcript: 'wait, stop there'
+    })
+
+    await act(async () => {
+      await convo.hook.result.current.start()
+    })
+    await enterThinking(convo.hook)
+    await waitFor(() => expect(monitorCalls.length).toBe(1))
+
+    act(() => {
+      monitorCalls[0].onSpeech(false)
+    })
+
+    // The reply starts streaming (still busy) while the user is talking.
+    partial = true
+    convo.hook.rerender({ busy: true })
+    await waitFor(() => expect(startSpeechStreamMock).toHaveBeenCalledTimes(1))
+
+    await act(async () => {
+      monitorCalls[0].onUtterance?.(new Blob(['x'], { type: 'audio/webm' }))
+    })
+
+    await waitFor(() => expect(convo.onSubmit).toHaveBeenCalledWith('wait, stop there'))
+    expect(convo.onInterrupt).toHaveBeenCalledTimes(1)
+    expect(markVoicePlaybackInterrupted).toHaveBeenCalledTimes(1)
+    expect(stopVoicePlayback).toHaveBeenCalled()
+  })
+
   it('voice.barge_in off mid tentative capture keeps the turn instead of opening the mic mid-turn', async () => {
     const convo = renderConversation()
 
