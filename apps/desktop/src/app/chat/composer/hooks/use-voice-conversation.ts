@@ -120,6 +120,11 @@ export function useVoiceConversation({
   // running and is interrupted only once the capture transcribes to real
   // speech. An empty capture leaves the turn untouched.
   const bargeTentativeRef = useRef(false)
+  // Set while a finished barge capture is being transcribed: the capture
+  // still owns the loop until it submits or is discarded, so neither the
+  // normal mic nor a second monitor may open in that window. A per-capture
+  // token so a stale capture settling late never clears a newer one's claim.
+  const bargeSttRef = useRef<symbol | null>(null)
   // Bumped when a tentative capture is discarded so the drive loop re-checks
   // the turn it was holding (speak the reply, or re-arm the mic).
   const [discardedCaptures, setDiscardedCaptures] = useState(0)
@@ -372,8 +377,8 @@ export function useVoiceConversation({
       return
     }
 
-    if (bargeCapturePendingRef.current) {
-      return // the barge monitor is mid-capture and owns the mic
+    if (bargeCapturePendingRef.current || bargeSttRef.current) {
+      return // a barge capture (recording or transcribing) owns the loop
     }
 
     if (statusRef.current !== 'idle') {
@@ -509,10 +514,21 @@ export function useVoiceConversation({
       const tentative = bargeTentativeRef.current
       const conversation = conversationRef.current
       const live = () => conversation !== null && conversationRef.current === conversation
+      const sttClaim = Symbol('barge-stt')
 
       bargeTentativeRef.current = false
+      bargeSttRef.current = sttClaim
+
+      // The capture hands the loop back (resume, discard, submit done).
+      const releaseStt = () => {
+        if (bargeSttRef.current === sttClaim) {
+          bargeSttRef.current = null
+        }
+      }
 
       const resumeListening = () => {
+        releaseStt()
+
         if (enabledRef.current && !mutedRef.current) {
           pendingStartRef.current = true
         }
@@ -525,6 +541,8 @@ export function useVoiceConversation({
       // let the drive loop speak the reply, or re-arm the mic if the turn
       // already ended without one.
       const discard = () => {
+        releaseStt()
+
         if (!tentative || !awaitingSpokenResponseRef.current) {
           resumeListening()
 
@@ -547,6 +565,8 @@ export function useVoiceConversation({
       bargeEchoTextRef.current = ''
 
       if (!conversation || !live()) {
+        releaseStt()
+
         return // ended while the barge monitor was capturing
       }
 
@@ -592,6 +612,13 @@ export function useVoiceConversation({
           // A reply playing now settles through the capture branch of
           // settleAfterSpeech (consumed, mic not re-opened) while we submit.
           bargeCapturePendingRef.current = true
+
+          // The turn may already have ended with its reply shown as text
+          // (read-aloud off): nothing in flight, nothing to annotate as cut.
+          if (!busyRef.current && statusRef.current !== 'speaking' && $voicePlayback.get().status === 'idle') {
+            return
+          }
+
           bargedRef.current = true
           markVoicePlaybackInterrupted()
           stopVoicePlayback()
@@ -640,11 +667,11 @@ export function useVoiceConversation({
           await new Promise(resolve => window.setTimeout(resolve, 100))
         }
 
-        bargeCapturePendingRef.current = false
-
         if (!live()) {
           return
         }
+
+        bargeCapturePendingRef.current = false
 
         // Live busy never settled: submitting would be refused by the
         // composer's live-busy guard and the spoken interruption would be
@@ -672,6 +699,8 @@ export function useVoiceConversation({
           notifyError(error, voiceCopy.transcriptionFailed)
           discard()
         }
+      } finally {
+        releaseStt()
       }
     },
     [consumePendingResponse, focusInput, onTranscribeAudio, parkText, pendingResponse, voiceCopy.transcriptionFailed]
@@ -700,7 +729,9 @@ export function useVoiceConversation({
       return
     }
 
-    if (stopBargeMonitorRef.current) {
+    // One capture at a time: while the last one is still being transcribed
+    // it owns the mic decision (it re-arms on discard).
+    if (stopBargeMonitorRef.current || bargeSttRef.current) {
       return
     }
 
@@ -760,9 +791,21 @@ export function useVoiceConversation({
       stopBargeMonitorRef.current = null
 
       if (bargeCapturePendingRef.current) {
+        const tentative = bargeTentativeRef.current
+
         bargeCapturePendingRef.current = false
+        bargeTentativeRef.current = false
         bargedRef.current = false
         bargeEchoTextRef.current = ''
+
+        // A tentative capture cut nothing: the turn is still in flight, so
+        // let the drive loop pick it back up (speak the reply, or re-arm the
+        // mic once it ends) instead of opening the mic mid-turn.
+        if (tentative && awaitingSpokenResponseRef.current) {
+          setDiscardedCaptures(count => count + 1)
+
+          return
+        }
 
         if (enabledRef.current && !mutedRef.current) {
           pendingStartRef.current = true
@@ -1068,6 +1111,7 @@ export function useVoiceConversation({
     setMuted(false)
     awaitingSpokenResponseRef.current = false
     dropSpeechSession()
+    bargeSttRef.current = null
     consumePendingResponse()
     // A fresh conversation: its owner is resolved now and kept to the end.
     // Replacing the ref also fences any continuation of a previous one.
@@ -1187,12 +1231,24 @@ export function useVoiceConversation({
       }
 
       const response = pendingResponse()
+      const captureOwnsLoop = bargeCapturePendingRef.current || bargeSttRef.current !== null
 
       // "Read replies aloud" off (#44263): Voice Chat is STT-only — the reply
       // stays text on screen, the loop consumes it and re-arms the mic for
       // the next turn without ever starting TTS.
       if (response && !$autoSpeakReplies.get()) {
         awaitingSpokenResponseRef.current = false
+
+        if (captureOwnsLoop) {
+          // The user is still talking (or being transcribed) over a reply
+          // that is only shown: keep the capture — it submits their
+          // interjection as the next turn, or re-arms the mic if it was noise.
+          consumePendingResponse()
+          setStatus(bargeCapturePendingRef.current ? 'listening' : 'transcribing')
+
+          return
+        }
+
         dropSpeechSession()
         consumePendingResponse()
         pendingStartRef.current = true
@@ -1207,7 +1263,7 @@ export function useVoiceConversation({
         return
       }
 
-      if (!busy && status === 'thinking' && !bargeCapturePendingRef.current) {
+      if (!busy && status === 'thinking' && !captureOwnsLoop) {
         // Turn finished without any speakable reply (tool-only, error). A
         // live barge capture owns the loop instead — it submits or resumes.
         awaitingSpokenResponseRef.current = false

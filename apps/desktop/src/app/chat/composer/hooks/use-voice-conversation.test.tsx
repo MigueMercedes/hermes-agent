@@ -91,6 +91,8 @@ function renderConversation(
     onInterrupt?: () => void
     pendingResponse?: () => { id: string; pending: boolean; text: string } | null
     transcript?: string
+    /** Barge-capture STT (2nd+ transcription); defaults to `transcript`. */
+    transcribeCapture?: () => Promise<string>
   } = {}
 ) {
   const onInterrupt = overrides.onInterrupt ?? vi.fn()
@@ -108,9 +110,13 @@ function renderConversation(
   // ones are barge captures (the overridable transcript).
   let transcriptions = 0
 
-  const onTranscribeAudio = vi.fn(async () =>
-    transcriptions++ === 0 ? 'kick off the task' : (overrides.transcript ?? 'and another thing')
-  )
+  const onTranscribeAudio = vi.fn(async () => {
+    if (transcriptions++ === 0) {
+      return 'kick off the task'
+    }
+
+    return overrides.transcribeCapture ? overrides.transcribeCapture() : (overrides.transcript ?? 'and another thing')
+  })
 
   const pendingResponse = overrides.pendingResponse ?? (() => null)
   const reply = { id: 'reply-1', pending: false, text: 'Here is the answer.' }
@@ -730,5 +736,213 @@ describe('useVoiceConversation parks an undeliverable barge transcript (#123357)
     expect(submitted).toEqual(['kick off the task'])
 
     vi.useRealTimers()
+  })
+})
+
+// A tentative (mid-generation) capture keeps `status: 'thinking'` instead of
+// moving to 'transcribing', so it must own the loop through its STT too:
+// otherwise the turn ending, a text-only reply, or a pref flip in that window
+// opens the normal mic behind it or drops the user's interjection.
+describe('useVoiceConversation tentative capture owns the loop until it settles', () => {
+  let replyReady: boolean
+
+  beforeEach(() => {
+    replyReady = false
+    monitorCalls.length = 0
+    vi.clearAllMocks()
+    micHandle.start.mockResolvedValue(undefined)
+    micHandle.stop.mockResolvedValue(null)
+  })
+
+  afterEach(() => {
+    $autoSpeakReplies.set(false)
+    $bargeInEnabled.set(true)
+    cleanup()
+  })
+
+  const reply = () => ({ id: 'reply-1', pending: false, text: 'Here is the answer.' })
+
+  const settle = async (ms = 30) => {
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, ms))
+    })
+  }
+
+  /** Trip + finish a tentative capture whose STT resolves only when told. */
+  const captureWithPendingStt = async (extra: { pendingResponse?: () => ReturnType<typeof reply> | null } = {}) => {
+    let resolveStt: (text: string) => void = () => undefined
+
+    const convo = renderConversation({
+      pendingResponse: extra.pendingResponse,
+      transcribeCapture: () =>
+        new Promise<string>(resolve => {
+          resolveStt = resolve
+        })
+    })
+
+    await act(async () => {
+      await convo.hook.result.current.start()
+    })
+    await enterThinking(convo.hook)
+    await waitFor(() => expect(monitorCalls.length).toBe(1))
+
+    const monitor = monitorCalls[0]
+
+    act(() => {
+      monitor.onSpeech(false)
+    })
+    await act(async () => {
+      monitor.onUtterance?.(new Blob(['x'], { type: 'audio/webm' }))
+    })
+    await waitFor(() => expect(convo.onTranscribeAudio).toHaveBeenCalledTimes(2))
+
+    return { ...convo, resolveStt: (text: string) => resolveStt(text) }
+  }
+
+  it('turn ends during the STT of an empty capture: the mic opens once, after it settles', async () => {
+    const { hook, onInterrupt, resolveStt } = await captureWithPendingStt()
+    const startsBefore = micHandle.start.mock.calls.length
+
+    // The turn finishes with no speakable reply while the capture transcribes.
+    hook.rerender({ busy: false })
+    await settle()
+
+    expect(micHandle.start.mock.calls.length).toBe(startsBefore)
+    expect(hook.result.current.status).toBe('thinking')
+
+    await act(async () => {
+      resolveStt('')
+    })
+    await waitFor(() => expect(micHandle.start.mock.calls.length).toBe(startsBefore + 1))
+    await settle()
+
+    expect(micHandle.start.mock.calls.length).toBe(startsBefore + 1)
+    expect(onInterrupt).not.toHaveBeenCalled()
+  })
+
+  it('turn ends during the STT of a spoken capture: it is submitted and no normal mic runs behind it', async () => {
+    const { hook, onSubmit, resolveStt } = await captureWithPendingStt()
+    const startsBefore = micHandle.start.mock.calls.length
+
+    hook.rerender({ busy: false })
+    await settle()
+
+    await act(async () => {
+      resolveStt('no, wait, use the other branch')
+    })
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('no, wait, use the other branch'))
+    await waitFor(() => expect(hook.result.current.status).toBe('thinking'))
+    await settle()
+
+    // Nothing to cut: the turn had already ended on its own.
+    expect(markVoicePlaybackInterrupted).not.toHaveBeenCalled()
+    expect(micHandle.start.mock.calls.length).toBe(startsBefore)
+  })
+
+  it('does not arm a second monitor while the capture is still being transcribed', async () => {
+    const { hook, resolveStt } = await captureWithPendingStt()
+
+    hook.rerender({ busy: true })
+    hook.rerender({ busy: true })
+    await settle()
+
+    expect(monitorCalls.length).toBe(1)
+
+    // Noise: the capture is discarded and the monitor re-arms for the rest of the turn.
+    await act(async () => {
+      resolveStt('')
+    })
+    await waitFor(() => expect(monitorCalls.length).toBe(2))
+  })
+
+  it('read-aloud off: a reply arriving mid-capture keeps the capture and submits the interjection', async () => {
+    $autoSpeakReplies.set(false)
+
+    const convo = renderConversation({
+      pendingResponse: () => (replyReady ? reply() : null),
+      transcript: 'wait, one more thing'
+    })
+
+    await act(async () => {
+      await convo.hook.result.current.start()
+    })
+    await enterThinking(convo.hook)
+    await waitFor(() => expect(monitorCalls.length).toBe(1))
+
+    const monitor = monitorCalls[0]
+
+    act(() => {
+      monitor.onSpeech(false)
+    })
+
+    // The reply lands as text while the user is still talking.
+    replyReady = true
+    convo.hook.rerender({ busy: false })
+    await settle()
+
+    expect(stopMonitor).not.toHaveBeenCalled()
+    expect(convo.hook.result.current.status).toBe('listening')
+
+    const startsBefore = micHandle.start.mock.calls.length
+
+    await act(async () => {
+      monitor.onUtterance?.(new Blob(['x'], { type: 'audio/webm' }))
+    })
+
+    await waitFor(() => expect(convo.onSubmit).toHaveBeenCalledWith('wait, one more thing'))
+    expect(convo.onInterrupt).not.toHaveBeenCalled()
+    expect(markVoicePlaybackInterrupted).not.toHaveBeenCalled()
+    expect(micHandle.start.mock.calls.length).toBe(startsBefore)
+    expect(startSpeechStreamMock).not.toHaveBeenCalled()
+  })
+
+  it('read-aloud off: a reply arriving during the STT of a noise capture re-arms the mic once', async () => {
+    $autoSpeakReplies.set(false)
+
+    const { hook, resolveStt } = await captureWithPendingStt({ pendingResponse: () => (replyReady ? reply() : null) })
+
+    replyReady = true
+    hook.rerender({ busy: false })
+    await settle()
+
+    const startsBefore = micHandle.start.mock.calls.length
+
+    expect(hook.result.current.status).toBe('transcribing')
+
+    await act(async () => {
+      resolveStt('')
+    })
+    await waitFor(() => expect(micHandle.start.mock.calls.length).toBe(startsBefore + 1))
+    await settle()
+
+    expect(micHandle.start.mock.calls.length).toBe(startsBefore + 1)
+  })
+
+  it('voice.barge_in off mid tentative capture keeps the turn instead of opening the mic mid-turn', async () => {
+    const convo = renderConversation()
+
+    await act(async () => {
+      await convo.hook.result.current.start()
+    })
+    await enterThinking(convo.hook)
+    await waitFor(() => expect(monitorCalls.length).toBe(1))
+
+    act(() => {
+      monitorCalls[0].onSpeech(false)
+    })
+
+    const startsBefore = micHandle.start.mock.calls.length
+
+    act(() => {
+      $bargeInEnabled.set(false)
+    })
+    await settle()
+
+    expect(convo.hook.result.current.status).toBe('thinking')
+    expect(micHandle.start.mock.calls.length).toBe(startsBefore)
+
+    // The turn ends without a reply: normal listening resumes once.
+    convo.hook.rerender({ busy: false })
+    await waitFor(() => expect(micHandle.start.mock.calls.length).toBe(startsBefore + 1))
   })
 })
