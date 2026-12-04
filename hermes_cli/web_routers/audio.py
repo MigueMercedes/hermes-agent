@@ -671,6 +671,9 @@ async def speak_stream_ws(ws: WebSocket) -> None:
     # the response headers inside stream(), and the client opens its
     # AudioContext at whatever rate the start frame carries.
     start_sent = False
+    # Rate of the first PCM chunk actually produced (the session's output rate). Normally the
+    # streamer's; the sync fallback below may produce the first chunk instead.
+    out_rate: Optional[int] = None
 
     async def _send_start():
         nonlocal start_sent
@@ -678,7 +681,7 @@ async def speak_stream_ws(ws: WebSocket) -> None:
             return
         start_sent = True
         await ws.send_json(
-            {"type": "start", "sample_rate": streamer.sample_rate, "channels": streamer.channels}
+            {"type": "start", "sample_rate": out_rate or streamer.sample_rate, "channels": streamer.channels}
         )
 
     stop = threading.Event()
@@ -729,17 +732,87 @@ async def speak_stream_ws(ws: WebSocket) -> None:
                     return
                 yield from chunker.feed(delta)
 
+        # Cutting runs on its own thread so text keeps arriving while a sentence synthesizes;
+        # ``ready`` carries cleaned sentences to the synthesis loop (None = end of text).
+        ready: queue.Queue = queue.Queue()
+
+        def _cut():
+            try:
+                for sentence in _sentences():
+                    cleaned = _strip_markdown_for_tts(sentence)
+                    if cleaned:
+                        ready.put(cleaned)
+            finally:
+                ready.put(None)
+
+        threading.Thread(target=_cut, name="speak-stream-cut", daemon=True).start()
+
+        # A chunked streamer answers with audio while it is still synthesizing, so sentences
+        # that queued up behind the one in flight go out as ONE request: no extra time to
+        # first audio, fewer requests (a per-minute quota is what bites first on short
+        # voice replies). The opener always goes alone so the first audio starts early.
+        # Per-sentence sync synthesis (edge and other non-chunked providers) is unchanged.
+        chunked = not isinstance(streamer, _SyncSentencePCMStreamer)
+        active = streamer
+
+        def _next_text(first: bool) -> Optional[str]:
+            sentence = ready.get()
+            if sentence is None or first or active is not streamer or not chunked:
+                return sentence
+            batch = [sentence]
+            while True:
+                try:
+                    more = ready.get_nowait()
+                except queue.Empty:
+                    break
+                if more is None:
+                    ready.put(None)  # keep the end marker for the next call
+                    break
+                batch.append(more)
+            return " ".join(batch)
+
+        def _emit(chunk: bytes, rate: int) -> bool:
+            nonlocal produced_audio, out_rate
+            if out_rate is None:
+                out_rate = rate
+            elif rate != out_rate:
+                _log.warning("speak-stream: fallback audio at %d Hz in a %d Hz stream; skipped", rate, out_rate)
+                return False
+            produced_audio = True
+            loop.call_soon_threadsafe(chunks.put_nowait, chunk)
+            return True
+
+        def _speak(piece: str) -> None:
+            nonlocal active
+            got_audio = False
+            try:
+                for chunk in active.stream(piece):
+                    if stop.is_set():
+                        return
+                    got_audio = _emit(chunk, int(active.sample_rate)) or got_audio
+            except Exception as exc:
+                if active is streamer and chunked:
+                    # A chunked provider that fails mid-reply (quota 429, outage) would leave the
+                    # rest of the reply silent. Speak the rest through the per-sentence sync path,
+                    # which honors tts.fallback_provider; a half-spoken piece is not repeated.
+                    _log.warning("speak-stream: streaming TTS failed (%s); continuing per sentence", exc)
+                    active = _SyncSentencePCMStreamer()
+                    if not got_audio:
+                        _speak(piece)
+                    return
+                raise
+
         try:
-            for sentence in _sentences():
-                cleaned = _strip_markdown_for_tts(sentence)
-                if not cleaned:
-                    continue
-                for piece in _split_text_for_speak_stream(cleaned, cap):
-                    for chunk in streamer.stream(piece):
-                        if stop.is_set():
-                            return
-                        produced_audio = True
-                        loop.call_soon_threadsafe(chunks.put_nowait, chunk)
+            first = True
+            while not stop.is_set():
+                text = _next_text(first)
+                if text is None:
+                    break
+                first = False
+                for piece in _split_text_for_speak_stream(text, cap):
+                    if stop.is_set():
+                        return
+                    _speak(piece)
         except Exception as exc:
             _log.warning("speak-stream synthesis failed: %s", exc)
             synthesis_failed = True
