@@ -199,7 +199,11 @@ describe('useVoiceConversation full-duplex barge-in', () => {
     }
   })
 
-  it('interrupts the in-flight turn when speech trips mid-generation', async () => {
+  // A mid-generation trip is only a sound above the room floor: a door, a chair,
+  // a cough. It must not stop the model before the capture proves it was speech
+  // (the 4-dic report: every turn ended "Operation interrupted" and Whisper's VAD
+  // found no speech in the capture that caused it).
+  it('does not interrupt the in-flight turn at trip time mid-generation', async () => {
     const { hook, onInterrupt } = renderConversation()
 
     await act(async () => {
@@ -212,6 +216,107 @@ describe('useVoiceConversation full-duplex barge-in', () => {
       monitorCalls.at(-1)?.onSpeech(false)
     })
 
+    expect(onInterrupt).not.toHaveBeenCalled()
+    expect(markVoicePlaybackInterrupted).not.toHaveBeenCalled()
+    expect(stopVoicePlayback).not.toHaveBeenCalled()
+  })
+
+  it('a mid-generation capture with no speech keeps the turn: no interrupt, the reply is still spoken', async () => {
+    let replyReady = false
+
+    const { hook, onInterrupt, onSubmit } = renderConversation({
+      pendingResponse: () => (replyReady ? { id: 'reply-1', pending: false, text: 'Here is the answer.' } : null),
+      transcript: ''
+    })
+
+    await act(async () => {
+      await hook.result.current.start()
+    })
+    await enterThinking(hook)
+    await waitFor(() => expect(monitorCalls.length).toBeGreaterThan(0))
+
+    const monitor = monitorCalls.at(-1)
+
+    act(() => {
+      monitor?.onSpeech(false)
+    })
+
+    await act(async () => {
+      monitor?.onUtterance?.(new Blob(['door'], { type: 'audio/webm' }))
+    })
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+    })
+
+    expect(onInterrupt).not.toHaveBeenCalled()
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(hook.result.current.status).toBe('thinking')
+    // Still listening for a real interruption for the rest of the turn.
+    await waitFor(() => expect(monitorCalls.length).toBe(2))
+
+    // The model finishes: its reply is spoken.
+    $autoSpeakReplies.set(true)
+
+    try {
+      replyReady = true
+      hook.rerender({ busy: false })
+      await waitFor(() => expect(startSpeechStreamMock).toHaveBeenCalledTimes(1))
+    } finally {
+      $autoSpeakReplies.set(false)
+    }
+  })
+
+  it('a mid-generation capture with no speech after the turn ended without a reply re-arms the mic', async () => {
+    const { hook, onInterrupt } = renderConversation({ transcript: '' })
+
+    await act(async () => {
+      await hook.result.current.start()
+    })
+    await enterThinking(hook)
+    await waitFor(() => expect(monitorCalls.length).toBeGreaterThan(0))
+
+    const monitor = monitorCalls.at(-1)
+
+    act(() => {
+      monitor?.onSpeech(false)
+    })
+    // The turn ends (tool-only, no speakable reply) while the capture runs.
+    hook.rerender({ busy: false })
+
+    const startsBefore = micHandle.start.mock.calls.length
+
+    await act(async () => {
+      monitor?.onUtterance?.(new Blob(['chair'], { type: 'audio/webm' }))
+    })
+
+    await waitFor(() => expect(micHandle.start.mock.calls.length).toBeGreaterThan(startsBefore))
+    expect(onInterrupt).not.toHaveBeenCalled()
+  })
+
+  it('interrupts the in-flight turn once the capture is confirmed speech, then submits it', async () => {
+    const { hook, onInterrupt, onSubmit } = renderConversation({
+      onInterrupt: vi.fn(() => hook.rerender({ busy: false })),
+      transcript: 'no, do it differently'
+    })
+
+    await act(async () => {
+      await hook.result.current.start()
+    })
+    await enterThinking(hook)
+    await waitFor(() => expect(monitorCalls.length).toBeGreaterThan(0))
+
+    const monitor = monitorCalls.at(-1)
+
+    act(() => {
+      monitor?.onSpeech(false)
+    })
+    expect(onInterrupt).not.toHaveBeenCalled()
+
+    await act(async () => {
+      monitor?.onUtterance?.(new Blob(['x'], { type: 'audio/webm' }))
+    })
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('no, do it differently'))
     expect(onInterrupt).toHaveBeenCalledTimes(1)
     expect(markVoicePlaybackInterrupted).toHaveBeenCalled()
     expect(stopVoicePlayback).toHaveBeenCalled()
