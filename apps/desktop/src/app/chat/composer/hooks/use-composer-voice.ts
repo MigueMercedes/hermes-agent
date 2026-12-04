@@ -20,6 +20,7 @@ import { recordFeatureUse } from '@/store/desktop-metrics'
 import { $gateway } from '@/store/gateway'
 import { notify, notifyError } from '@/store/notifications'
 import { $voiceLiveStatus, refreshVoiceLiveStatus, selectedVoiceChatMode } from '@/store/voice-live'
+import { retainVoiceConversationAudio } from '@/store/voice-playback'
 import { $autoSpeakReplies, $voiceStopPhrase, setAutoSpeakReplies } from '@/store/voice-prefs'
 import { retainVoiceStreamPaint } from '@/store/voice-stream-paint'
 import { resumeWakeAfterVoice } from '@/store/wake-word'
@@ -94,6 +95,9 @@ export function useComposerVoice({
   useStore($pendingVoiceReplyId)
   const [voiceConversationActive, setVoiceConversationActive] = useState(false)
   useEffect(() => (voiceConversationActive ? retainVoiceStreamPaint() : undefined), [voiceConversationActive])
+  // A running conversation is this renderer's only speaker: read-aloud in every
+  // composer (tiles, other chats) stays silent until it ends.
+  useEffect(() => (voiceConversationActive ? retainVoiceConversationAudio() : undefined), [voiceConversationActive])
   // Engine selection is latched at conversation START (a Settings change
   // applies to the next conversation, never mid-call).
   const [liveEngineActive, setLiveEngineActive] = useState(false)
@@ -144,12 +148,17 @@ export function useComposerVoice({
       return null
     }
 
+    // The user row that opened this turn: read-aloud only reads turns sent
+    // after it was turned on (useAutoSpeakReplies).
+    const owner = messages.slice(0, messages.lastIndexOf(last)).findLast(m => m.role === 'user')
+
     return {
       id: last.id,
       pending: Boolean(last.pending),
       segmentText: lastTextPartText(last),
       text,
-      turnKey: assistantTurnKey(sessionId, messages, last.id)
+      turnKey: assistantTurnKey(sessionId, messages, last.id),
+      turnStartedAt: owner?.timestamp
     }
   }
 

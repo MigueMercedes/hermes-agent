@@ -5,7 +5,7 @@ import { releaseUnplayedSpokenReply, spokenReplyOf, spokenSegmentKey } from '@/l
 import { playSpeechText, stopVoicePlayback } from '@/lib/voice-playback'
 import { ownsAmbientCue } from '@/store/ambient'
 import { notifyError } from '@/store/notifications'
-import { $voicePlayback } from '@/store/voice-playback'
+import { $voiceConversationsActive, $voicePlayback } from '@/store/voice-playback'
 import { $autoSpeakReplies } from '@/store/voice-prefs'
 
 import { useComposerScope } from '../scope'
@@ -20,6 +20,9 @@ interface AutoSpeakReply {
   segmentText?: string
   /** Survives the live-id rewrite. Absent callers still speak; they just cannot join an in-flight play. */
   turnKey?: string
+  /** When the user message that owns this reply was sent (epoch seconds). A
+   *  turn sent before read-aloud was turned on is never read: muting drops. */
+  turnStartedAt?: number
 }
 
 // Turns this window speaks for. The window that wins a turn's first message
@@ -91,10 +94,17 @@ const autoStartedReplies = new Set<string>()
 
 /**
  * Pure-TTS auto-speak: when `voice.auto_tts` is on, read each completed assistant
- * turn aloud — no dictation, no conversation loop. Stays off while a full voice
- * conversation runs (it speaks replies itself) and never overlaps clips: a reply
+ * turn aloud — no dictation, no conversation loop. Never overlaps clips: a reply
  * landing mid-playback is held and spoken on the playback-idle edge. Always reads
  * the latest reply, so a backlog collapses to the newest.
+ *
+ * One speaker, and muting drops (never queues):
+ * - only turns SENT after read-aloud was turned on are read. A reply that arrived
+ *   while it was off, or that a lagging view (a background window, a second
+ *   client) only receives later, never plays; turning it on mid-reply leaves
+ *   that reply silent and reads the next turn.
+ * - while a voice conversation runs anywhere in this renderer, it is the only
+ *   speaker: read-aloud consumes the turn instead of holding it.
  */
 export function useAutoSpeakReplies({
   conversationActive,
@@ -131,18 +141,42 @@ export function useAutoSpeakReplies({
     // on (or a chat opens) — consume it so only later replies are spoken.
     latest.current.markSpoken()
 
+    // Turns sent before this moment are never read (see the hook doc).
+    const enabledAt = Date.now() / 1000
+    // Turns another speaker owns. Remembered so a later bubble of the same turn
+    // (after a tool call) or the end of the conversation never releases them.
+    const droppedTurns = new Set<string>()
     let attemptSeq = 0
 
     const speakLatest = () => {
       const { connectionId, conversationActive, failureLabel, markSpoken, pendingReply, profile } = latest.current
+      const reply = pendingReply()
 
-      if (conversationActive || $voicePlayback.get().status !== 'idle') {
+      if (!reply) {
         return
       }
 
-      const reply = pendingReply()
+      const turn = reply.turnKey ?? reply.id
+      const conversing = conversationActive || $voiceConversationsActive.get() > 0
 
-      if (!reply || reply.pending) {
+      if (
+        conversing ||
+        (reply.turnStartedAt !== undefined && reply.turnStartedAt < enabledAt)
+      ) {
+        droppedTurns.add(turn)
+      }
+
+      if (droppedTurns.has(turn)) {
+        // A live conversation marks what it speaks itself (it feeds from that
+        // anchor); marking under it would cut the reply it is still reading.
+        if (!reply.pending && !conversing) {
+          markSpoken()
+        }
+
+        return
+      }
+
+      if ($voicePlayback.get().status !== 'idle' || reply.pending) {
         return
       }
 
