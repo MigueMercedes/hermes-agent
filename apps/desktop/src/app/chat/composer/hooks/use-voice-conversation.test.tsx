@@ -529,6 +529,51 @@ describe('useVoiceConversation TTS echo guard (#126708)', () => {
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledWith('the build failed because of a missing dependency'))
   })
+
+  // Room noise opens a tentative capture mid-generation; the reply then plays
+  // in full over the speakers and its bleed keeps the capture open until after
+  // playback ended. The capture is the reply itself, not the user.
+  it('drops the echo of a reply that played entirely during a tentative capture', async () => {
+    const convo = renderConversation({
+      pendingResponse: () => (replyReady ? { id: 'reply-1', pending: false, text: spokenReply } : null),
+      transcript: spokenReply
+    })
+
+    await act(async () => {
+      await convo.hook.result.current.start()
+    })
+    await enterThinking(convo.hook)
+    await waitFor(() => expect(monitorCalls.length).toBeGreaterThan(0))
+
+    const monitor = monitorCalls.at(-1)
+
+    act(() => {
+      monitor?.onSpeech(false)
+    })
+
+    $autoSpeakReplies.set(true)
+
+    try {
+      replyReady = true
+      convo.hook.rerender({ busy: false })
+      await waitFor(() => expect(playSpeechTextMock).toHaveBeenCalled())
+      // Playback settled through the capture branch: still capturing.
+      await waitFor(() => expect(convo.hook.result.current.status).toBe('listening'))
+
+      const startsBefore = micHandle.start.mock.calls.length
+
+      await act(async () => {
+        monitor?.onUtterance?.(new Blob(['e'], { type: 'audio/webm' }))
+      })
+      await waitFor(() => expect(convo.onTranscribeAudio).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(micHandle.start.mock.calls.length).toBeGreaterThan(startsBefore))
+
+      expect(convo.onSubmit).toHaveBeenCalledTimes(1)
+      expect(markVoicePlaybackInterrupted).not.toHaveBeenCalled()
+    } finally {
+      $autoSpeakReplies.set(false)
+    }
+  })
 })
 
 // #44263 — the "Read replies aloud" toggle ($autoSpeakReplies, the store the

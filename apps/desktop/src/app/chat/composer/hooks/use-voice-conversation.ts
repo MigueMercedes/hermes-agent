@@ -458,6 +458,13 @@ export function useVoiceConversation({
         stoppedDuringSetup ||
         (speechStartSequenceRef.current > 0 && $voicePlayback.get().sequence > speechStartSequenceRef.current)
 
+      // A reply that played to the end during a tentative capture bled into
+      // it over the speakers: snapshot it before it is consumed so the echo
+      // check still sees it when the capture ends after the reply did.
+      if (bargeCapturePendingRef.current && bargeTentativeRef.current && !bargeEchoTextRef.current) {
+        bargeEchoTextRef.current = pendingResponse()?.text ?? ''
+      }
+
       if (barged || stoppedExternally || !awaitingSpokenResponseRef.current) {
         awaitingSpokenResponseRef.current = false
         consumePendingResponse()
@@ -489,7 +496,7 @@ export function useVoiceConversation({
 
       setStatus('idle')
     },
-    [consumePendingResponse]
+    [consumePendingResponse, pendingResponse]
   )
 
   /**
