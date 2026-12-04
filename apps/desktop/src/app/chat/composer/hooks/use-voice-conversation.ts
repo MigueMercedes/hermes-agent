@@ -312,6 +312,14 @@ export function useVoiceConversation({
           // the model is still thinking — the old answer plays until the new
           // one arrives and barges in.
           consumePendingResponse()
+
+          // A new turn makes every older reply stale: silence whatever is
+          // still playing (read-aloud, a message's own button) so only this
+          // turn's reply is heard.
+          if ($voicePlayback.get().status !== 'idle') {
+            stopVoicePlayback()
+          }
+
           await onSubmit(transcript)
 
           if (live()) {
@@ -678,6 +686,22 @@ export function useVoiceConversation({
 
     return unsubscribe
   }, [])
+
+  // «Read replies aloud» is this loop's speech switch (#44263): turning it off
+  // while a reply is being spoken cuts that reply now (muting drops, never
+  // queues). The external stop settles the turn like the Stop button: the
+  // reply is consumed and the mic re-arms. Turning it on mid-reply speaks
+  // nothing for that reply (it was consumed when it arrived); the next turn
+  // speaks.
+  useEffect(
+    () =>
+      $autoSpeakReplies.listen(on => {
+        if (!on && enabledRef.current && statusRef.current === 'speaking') {
+          stopVoicePlayback()
+        }
+      }),
+    []
+  )
 
   const feedSpeechSession = useCallback(
     (responseId: string) =>
