@@ -138,6 +138,10 @@ tts:
     persona_prompt_file: ~/.hermes/tts/butler-voice.md
 ```
 
+The persona applies to streamed speech too (Desktop voice conversation and read-aloud), not only to whole-file synthesis. Gemini 3.8 TTS models read the request text as a verbatim transcript, so a long persona occasionally gets the sentence spoken twice; with those models prefer a short persona, or pick a voice from Gemini's voice library that already has the accent you want and leave `persona_prompt_file` empty.
+
+**Streaming latency:** the Desktop streams Gemini audio as it is generated (`streamGenerateContent`). The Gemini 3.x TTS models start playing in well under a second; `gemini-2.5-flash-preview-tts` returns the audio in one piece, so each sentence waits for its full synthesis. While one sentence is being synthesized, the sentences written after it are sent together as the next request (the opener always goes alone), which keeps short voice replies under per-minute request quotas. If streaming fails mid-reply (a quota `429`, an outage), the rest of the reply is spoken sentence by sentence through the regular path, which honors `tts.fallback_provider` where available.
+
 ### Audio Tags (Gemini, xAI)
 
 Google's Gemini 3.1 Flash TTS and xAI's Grok TTS support freeform square-bracket audio tags such as `[whispers]`, `[excitedly]`, `[very slow]`, `[laughs]`, and other expressive delivery notes. Enable `tts.gemini.audio_tags` or `tts.xai.auto_speech_tags` to have Hermes run a hidden rewrite pass before TTS. The rewrite inserts inline tags into the TTS script only; the visible chat reply stays unchanged.

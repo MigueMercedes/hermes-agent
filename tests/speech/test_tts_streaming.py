@@ -326,6 +326,48 @@ def test_gemini_streamer_decodes_sse_pcm_chunks(monkeypatch):
     assert captured["stream"] is True, "Gemini SSE must use a bounded streamed body"
 
 
+def test_gemini_streamer_applies_persona_prompt_file(monkeypatch, tmp_path):
+    """tts.gemini.persona_prompt_file directs the streamed voice too, not only whole-file synthesis."""
+    import sys
+    import types
+
+    persona = tmp_path / "persona.md"
+    persona.write_text("## DIRECTOR'S NOTES\n- Warm, neutral Latin-American Spanish.\n", encoding="utf-8")
+    captured = {}
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def raise_for_status(self):
+            pass
+
+        def iter_lines(self, decode_unicode=True):
+            return iter(())
+
+    def _post(url, **kwargs):
+        captured["json"] = kwargs.get("json")
+        return _Resp()
+
+    fake_requests = types.ModuleType("requests")
+    fake_requests.post = _post
+    monkeypatch.setitem(sys.modules, "requests", fake_requests)
+    monkeypatch.setattr(ts, "_resolve_key", lambda env, pid: "g-key")
+
+    streamer = ts.GeminiStreamer({}, {"voice": "Kore", "persona_prompt_file": str(persona)})
+    assert list(streamer.stream("Hola, ¿cómo estás?")) == []
+    sent = captured["json"]["contents"][0]["parts"][0]["text"]
+    assert "Warm, neutral Latin-American Spanish." in sent
+    assert sent.rstrip().endswith("Hola, ¿cómo estás?")
+    assert "do not speak those sections aloud" in sent
+
+    list(ts.GeminiStreamer({}, {"voice": "Kore"}).stream("Solo esto."))
+    assert captured["json"]["contents"][0]["parts"][0]["text"] == "Solo esto."
+
+
 # ── xAI WebSocket bridge ─────────────────────────────────────────────────
 
 

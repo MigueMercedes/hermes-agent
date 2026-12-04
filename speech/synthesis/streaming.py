@@ -333,7 +333,8 @@ class GeminiStreamer(StreamingTTSProvider):
         import json as _json
         import requests
         from speech.synthesis.providers import (
-            DEFAULT_GEMINI_TTS_BASE_URL, DEFAULT_GEMINI_TTS_MODEL, DEFAULT_GEMINI_TTS_VOICE)
+            DEFAULT_GEMINI_TTS_BASE_URL, DEFAULT_GEMINI_TTS_MODEL, DEFAULT_GEMINI_TTS_VOICE,
+            _compose_gemini_tts_prompt)
         from hermes_cli.config import get_env_value
         api_key = _gemini_key()
         model = str(self.section.get("model", DEFAULT_GEMINI_TTS_MODEL)).strip() or DEFAULT_GEMINI_TTS_MODEL
@@ -342,8 +343,10 @@ class GeminiStreamer(StreamingTTSProvider):
         base_url = normalize_gemini_base_url(
             self.section.get("base_url") or get_env_value("GEMINI_BASE_URL") or DEFAULT_GEMINI_TTS_BASE_URL,
         )
+        # Same prompt as the whole-file path: ``tts.gemini.persona_prompt_file`` directs the
+        # delivery here too, so the voice a reply streams in matches the one read-aloud uses.
         payload = {
-            "contents": [{"parts": [{"text": text}]}],
+            "contents": [{"parts": [{"text": _compose_gemini_tts_prompt(text, self.section)}]}],
             "generationConfig": {
                 "responseModalities": ["AUDIO"],
                 "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}

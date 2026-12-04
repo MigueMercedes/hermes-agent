@@ -148,6 +148,91 @@ def test_long_text_is_split_across_provider_requests(stream_client, monkeypatch)
         assert fragment in joined
 
 
+class _GatedStreamer(_FakeStreamer):
+    """Holds the first request open until the client sent the whole reply, so the later
+    sentences queue up behind it the way they do while a real provider is synthesizing."""
+
+    def __init__(self, chunks):
+        super().__init__(chunks)
+        import threading
+
+        self.release = threading.Event()
+
+    def stream(self, text):
+        if not self.requests:
+            self.release.wait(5)
+        yield from super().stream(text)
+
+
+def test_sentences_queued_behind_a_chunked_request_go_out_as_one(stream_client, monkeypatch):
+    """The opener is synthesized alone (early first audio); what queued meanwhile is one request."""
+    streamer = _GatedStreamer([b"\x00\x00"])
+    _patch_provider(monkeypatch, streamer)
+    opener = "Listo, ya lo revisé."
+    rest = ["Encontré dos cosas que conviene arreglar.", "Te dejé el detalle en pantalla."]
+
+    with stream_client.websocket_connect(_url()) as conn:
+        conn.send_text(json.dumps({"text": f"{opener} {rest[0]} {rest[1]}", "done": True}))
+        time.sleep(0.3)  # the cutter has queued every sentence behind the gated opener
+        streamer.release.set()
+        frames = []
+        while True:
+            message = conn.receive()
+            if message.get("bytes") is None:
+                frames.append(json.loads(message["text"]))
+                if frames[-1]["type"] == "end":
+                    break
+
+    assert streamer.requests == [opener, " ".join(rest)]
+
+
+def test_chunked_failure_mid_reply_continues_through_sync_path(stream_client, monkeypatch, tmp_path):
+    """A chunked provider failing after the first sentence (e.g. a 429) must not leave the rest
+    of the reply silent: the remaining text goes through the per-sentence sync tool."""
+
+    class _FailsAfterFirst(_FakeStreamer):
+        def stream(self, text):
+            if self.requests:
+                self.requests.append(text)
+                raise RuntimeError("429 Too Many Requests")
+            yield from super().stream(text)
+
+    streamer = _FailsAfterFirst([b"\x01\x00"])
+    _patch_provider(monkeypatch, streamer)
+    sync_calls: list[str] = []
+
+    def fake_tts(text="", output_path="", **_kwargs):
+        sync_calls.append(text)
+        with open(output_path, "wb") as fh:
+            fh.write(b"ID3not-a-wav")
+        return json.dumps({"success": True, "file_path": output_path})
+
+    def fake_ffmpeg(_ffmpeg, args, **_kwargs):
+        import subprocess
+
+        return subprocess.CompletedProcess(args, 0, stdout=b"\x02\x00", stderr=b"")
+
+    monkeypatch.setattr("tools.tts_tool.text_to_speech_tool", fake_tts)
+    monkeypatch.setattr("speech.synthesis.delivery._ffmpeg_run", fake_ffmpeg)
+    monkeypatch.setattr("shutil.which", lambda name: "/usr/bin/ffmpeg" if name == "ffmpeg" else None)
+
+    with stream_client.websocket_connect(_url()) as conn:
+        conn.send_text(json.dumps({"text": "First sentence here. Second sentence here.", "done": True}))
+        frames = []
+        while True:
+            message = conn.receive()
+            if message.get("bytes") is not None:
+                frames.append(message["bytes"])
+                continue
+            frames.append(json.loads(message["text"]))
+            if frames[-1]["type"] in {"end", "fallback"}:
+                break
+
+    assert frames[0] == {"type": "start", "sample_rate": 24000, "channels": 1}
+    assert frames[1:] == [b"\x01\x00", b"\x02\x00", {"type": "end"}]
+    assert sync_calls == ["Second sentence here."]
+
+
 def test_split_text_respects_cap_and_preserves_content():
     text = "Alpha beta. Gamma delta epsilon. Zeta eta theta iota kappa."
     pieces = _web_server_gateway._split_text_for_speak_stream(text, 30)
