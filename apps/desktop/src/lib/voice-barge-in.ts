@@ -29,6 +29,11 @@ import { $voiceSilenceMs } from '@/store/voice-prefs'
 
 const CALIBRATION_MS = 400
 const SUSTAINED_MS = 300
+// A playback-phase trip cuts the reply at once, so it needs more evidence than
+// a generation-phase trip (which only opens a capture the transcript must
+// confirm): a door bang or window rattle stays under this, a spoken phrase
+// does not.
+const PLAYBACK_SUSTAINED_MS = 500
 const SUSTAINED_MAJORITY = 0.8
 const MIN_TRIGGER_LEVEL = 0.075 // matches the voice loop's silenceLevel
 const FLOOR_MULTIPLIER = 3.5
@@ -72,8 +77,11 @@ export interface BargeMonitorCallbacks {
 }
 
 export interface BargeTriggerLevels {
-  /** Trigger = quiet floor x this (never below MIN_TRIGGER_LEVEL). */
+  /** Trigger = quiet floor x this (never below minTrigger). */
   floorMultiplier: number
+  /** Lowest trigger in any phase. In a quiet room the floor term is tiny and
+   *  this is what the trigger actually is, so it scales with the knob too. */
+  minTrigger: number
   /** Minimum trigger while TTS plays, so speaker bleed alone can't trip. */
   playbackMinTrigger: number
 }
@@ -86,11 +94,16 @@ export function bargeInTriggerLevels(thresholdMultiplier?: number | null): Barge
       ? thresholdMultiplier / DEFAULT_BARGE_IN_THRESHOLD_MULTIPLIER
       : 1
 
-  return { floorMultiplier: FLOOR_MULTIPLIER * scale, playbackMinTrigger: PLAYBACK_MIN_TRIGGER_LEVEL * scale }
+  return {
+    floorMultiplier: FLOOR_MULTIPLIER * scale,
+    // Capped so a high multiplier never makes speech unreachable.
+    minTrigger: Math.min(MIN_TRIGGER_LEVEL * scale, TRIGGER_CEILING_LEVEL),
+    playbackMinTrigger: PLAYBACK_MIN_TRIGGER_LEVEL * scale
+  }
 }
 
 export function monitorSpeechDuringPlayback(callbacks: BargeMonitorCallbacks): () => void {
-  const { floorMultiplier, playbackMinTrigger } = bargeInTriggerLevels(callbacks.thresholdMultiplier)
+  const { floorMultiplier, minTrigger, playbackMinTrigger } = bargeInTriggerLevels(callbacks.thresholdMultiplier)
   let disposed = false
   let stream: MediaStream | null = null
   let context: AudioContext | null = null
@@ -307,7 +320,7 @@ export function monitorSpeechDuringPlayback(callbacks: BargeMonitorCallbacks): (
           lastPlayingAt = playbackNow
         }
 
-        let trigger = Math.max(MIN_TRIGGER_LEVEL, quietFloor * floorMultiplier)
+        let trigger = Math.max(minTrigger, quietFloor * floorMultiplier)
 
         if (capturedDuringPlayback) {
           trigger = Math.min(Math.max(trigger, playbackMinTrigger), TRIGGER_CEILING_LEVEL)
@@ -318,7 +331,7 @@ export function monitorSpeechDuringPlayback(callbacks: BargeMonitorCallbacks): (
           pushFloorSample(level)
         }
 
-        return trigger
+        return { capturedDuringPlayback, trigger }
       }
 
       const captureLevel = (level: number, now: number, isCurrent: boolean) => {
@@ -349,11 +362,12 @@ export function monitorSpeechDuringPlayback(callbacks: BargeMonitorCallbacks): (
         }
 
         const playing = callbacks.isPlaying ? callbacks.isPlaying() : true
-        const trigger = updateTrigger(level, now, playing)
+        const { capturedDuringPlayback, trigger } = updateTrigger(level, now, playing)
+        const sustainMs = capturedDuringPlayback ? PLAYBACK_SUSTAINED_MS : SUSTAINED_MS
         const above = floorLocked && level >= trigger && now >= graceUntil
         recentAbove.push({ above, at: now })
 
-        while (recentAbove.length && now - recentAbove[0].at > SUSTAINED_MS) {
+        while (recentAbove.length && now - recentAbove[0].at > sustainMs) {
           recentAbove.shift()
         }
 
@@ -362,7 +376,7 @@ export function monitorSpeechDuringPlayback(callbacks: BargeMonitorCallbacks): (
 
         if (
           above &&
-          spanMs >= SUSTAINED_MS * SUSTAINED_MAJORITY &&
+          spanMs >= sustainMs * SUSTAINED_MAJORITY &&
           aboveCount >= recentAbove.length * SUSTAINED_MAJORITY
         ) {
           tripped = true

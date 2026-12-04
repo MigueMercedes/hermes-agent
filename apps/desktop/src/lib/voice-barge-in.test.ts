@@ -7,6 +7,15 @@ import {
   DEFAULT_BARGE_IN_THRESHOLD_MULTIPLIER,
   monitorSpeechDuringPlayback
 } from './voice-barge-in'
+import {
+  DOOR_SLAM,
+  type LevelEnvelope,
+  MOVEMENT_RUSTLE,
+  QUIET_ROOM_LEVEL,
+  SPOKEN_PHRASE,
+  TTS_SPEAKER_BLEED,
+  WINDOW_RATTLE
+} from './voice-barge-in.fixtures'
 
 // Audio samples advance independently of Date.now() and animation frames.
 const meter = vi.hoisted(() => ({
@@ -143,8 +152,9 @@ describe('monitorSpeechDuringPlayback — voice.barge_in_threshold_multiplier (#
       advance(320)
       expect(onSpeech).not.toHaveBeenCalled()
 
-      // Genuine sustained speech still interrupts once onset grace has elapsed.
-      advance(500)
+      // Genuine sustained speech still interrupts once onset grace has elapsed
+      // (playback needs PLAYBACK_SUSTAINED_MS of it).
+      advance(700)
       expect(onSpeech).toHaveBeenCalledOnce()
     } finally {
       stop()
@@ -201,6 +211,68 @@ describe('monitorSpeechDuringPlayback — voice.barge_in_threshold_multiplier (#
     for (const value of [null, undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(bargeInTriggerLevels(value)).toEqual(bargeInTriggerLevels(DEFAULT_BARGE_IN_THRESHOLD_MULTIPLIER))
     }
+  })
+})
+
+// Room noise with no headset (the 4-dic report): noise must not cut the reply,
+// the sensitivity knob must work in a quiet room, and speech must still barge.
+describe('monitorSpeechDuringPlayback — room noise and speaker bleed fixtures', () => {
+  async function hear(
+    envelope: LevelEnvelope,
+    { phase, thresholdMultiplier }: { phase: 'generation' | 'playback'; thresholdMultiplier?: number }
+  ) {
+    let playing = false
+    const onSpeech = vi.fn()
+    const stop = monitorSpeechDuringPlayback({ isPlaying: () => playing, onSpeech, thresholdMultiplier })
+
+    try {
+      await flushMicrotasks()
+      micLevel = QUIET_ROOM_LEVEL
+      advance(600) // calibrate the quiet floor
+
+      if (phase === 'playback') {
+        playing = true
+        advance(700) // past the playback-onset grace window
+      }
+
+      for (const [durationMs, level] of envelope) {
+        micLevel = level
+        advance(durationMs)
+      }
+
+      micLevel = QUIET_ROOM_LEVEL
+      advance(600)
+    } finally {
+      stop()
+    }
+
+    return onSpeech.mock.calls.length > 0
+  }
+
+  it.each([
+    ['a door slam', DOOR_SLAM],
+    ['a window rattle', WINDOW_RATTLE],
+    ['our own reply bleeding from the speakers', TTS_SPEAKER_BLEED]
+  ])('%s does not cut the reply while it plays', async (_name, envelope) => {
+    expect(await hear(envelope, { phase: 'playback' })).toBe(false)
+  })
+
+  it('a raised voice.barge_in_threshold_multiplier ignores movement noise in a quiet room', async () => {
+    expect(await hear(MOVEMENT_RUSTLE, { phase: 'generation', thresholdMultiplier: 6 })).toBe(false)
+    expect(bargeInTriggerLevels(6).minTrigger).toBeGreaterThan(bargeInTriggerLevels().minTrigger)
+  })
+
+  it.each([
+    ['generation', undefined],
+    ['playback', undefined],
+    ['generation', 6],
+    ['playback', 6]
+  ] as const)('a spoken phrase still barges in during %s (multiplier %s)', async (phase, thresholdMultiplier) => {
+    expect(await hear(SPOKEN_PHRASE, { phase, thresholdMultiplier })).toBe(true)
+  })
+
+  it('the trigger floor stays reachable at any multiplier', () => {
+    expect(bargeInTriggerLevels(100).minTrigger).toBeLessThanOrEqual(0.37)
   })
 })
 
@@ -387,11 +459,13 @@ describe('barge capture on the audio clock', () => {
 
   it('does not deliver an utterance when the owner cancels inside onSpeech', async () => {
     const onUtterance = vi.fn()
+
     const stop = monitorSpeechDuringPlayback({
       isPlaying: () => false,
       onSpeech: () => stop(),
       onUtterance
     })
+
     await flushMicrotasks()
     advance(600)
     micLevel = 0.2

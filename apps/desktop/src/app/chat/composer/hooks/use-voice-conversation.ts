@@ -114,6 +114,15 @@ export function useVoiceConversation({
   const stopBargeMonitorRef = useRef<(() => void) | null>(null)
   const bargeCapturePendingRef = useRef(false)
   const bargedRef = useRef(false)
+  // A mid-generation trip is only "something above the room floor" (a door, a
+  // chair, a cough). It opens a TENTATIVE capture: the in-flight turn keeps
+  // running and is interrupted only once the capture transcribes to real
+  // speech. An empty capture leaves the turn untouched.
+  const bargeTentativeRef = useRef(false)
+  // Bumped when a tentative capture is discarded so the drive loop re-checks
+  // the turn it was holding (speak the reply, or re-arm the mic).
+  const [discardedCaptures, setDiscardedCaptures] = useState(0)
+  const ensureBargeMonitorRef = useRef<() => void>(() => undefined)
   // Reply text that was playing when the barge tripped ('' for a
   // generation-phase trip: nothing audible, so nothing to echo).
   const bargeEchoTextRef = useRef('')
@@ -205,6 +214,7 @@ export function useVoiceConversation({
     stopBargeMonitorRef.current?.()
     stopBargeMonitorRef.current = null
     bargeCapturePendingRef.current = false
+    bargeTentativeRef.current = false
     bargedRef.current = false
     bargeEchoTextRef.current = ''
     speechSessionRef.current = null
@@ -480,11 +490,11 @@ export function useVoiceConversation({
    */
   const submitCapturedUtterance = useCallback(
     async (audio: Blob | null) => {
-      const echoSource = bargeEchoTextRef.current
+      const tentative = bargeTentativeRef.current
       const conversation = conversationRef.current
       const live = () => conversation !== null && conversationRef.current === conversation
 
-      bargeEchoTextRef.current = ''
+      bargeTentativeRef.current = false
 
       const resumeListening = () => {
         if (enabledRef.current && !mutedRef.current) {
@@ -494,17 +504,45 @@ export function useVoiceConversation({
         setStatus('idle')
       }
 
+      // Not speech (empty, echo, failed): a tentative capture changes nothing
+      // for the turn it overheard. Keep listening for a real interruption and
+      // let the drive loop speak the reply, or re-arm the mic if the turn
+      // already ended without one.
+      const discard = () => {
+        if (!tentative || !awaitingSpokenResponseRef.current) {
+          resumeListening()
+
+          return
+        }
+
+        if (statusRef.current === 'speaking' || busyRef.current) {
+          ensureBargeMonitorRef.current()
+        }
+
+        setDiscardedCaptures(count => count + 1)
+      }
+
+      // A reply that started playing during a tentative capture is audible:
+      // check the capture against it too.
+      const echoSource =
+        bargeEchoTextRef.current ||
+        (tentative && statusRef.current === 'speaking' ? (pendingResponse()?.text ?? '') : '')
+
+      bargeEchoTextRef.current = ''
+
       if (!conversation || !live()) {
         return // ended while the barge monitor was capturing
       }
 
       if (!audio || !onTranscribeAudio) {
-        resumeListening()
+        discard()
 
         return
       }
 
-      setStatus('transcribing')
+      if (!tentative) {
+        setStatus('transcribing')
+      }
 
       try {
         // Same readiness barrier as handleTurn: the barge capture transcribes
@@ -524,15 +562,35 @@ export function useVoiceConversation({
         }
 
         if (!transcript) {
-          resumeListening()
+          discard()
 
           return
         }
 
+        // Confirmed speech: only now cut what the tentative trip left running.
+        const cutTurn = () => {
+          if (!tentative) {
+            return
+          }
+
+          // A reply playing now settles through the capture branch of
+          // settleAfterSpeech (consumed, mic not re-opened) while we submit.
+          bargeCapturePendingRef.current = true
+          bargedRef.current = true
+          markVoicePlaybackInterrupted()
+          stopVoicePlayback()
+
+          if (busyRef.current) {
+            void onInterruptRef.current?.()
+          }
+        }
+
         // A spoken stop command while barging means "stop everything" — the
-        // turn/playback was already cut at trip time; now end the conversation
+        // turn/playback is cut (at trip time during playback, now for a
+        // tentative mid-generation capture); now end the conversation
         // instead of submitting "stop" as a new prompt.
         if (isVoiceStopCommand(transcript)) {
+          cutTurn()
           dropSpeechSession()
           setStatus('idle')
           onStopWordRef.current?.()
@@ -546,19 +604,27 @@ export function useVoiceConversation({
         // Hermes hearing itself — treat it as silence: no submit, and clear
         // the interruption latch so a later real turn isn't annotated.
         if (echoSource && isTtsEcho(transcript, echoSource)) {
-          takeVoicePlaybackInterrupted()
-          resumeListening()
+          if (!tentative) {
+            takeVoicePlaybackInterrupted()
+          }
+
+          discard()
 
           return
         }
 
+        cutTurn()
+
         // A generation-phase barge interrupted the in-flight turn; the submit
-        // path refuses while `busy`, so wait for the interrupt to settle.
+        // path refuses while `busy`, so wait for the interrupt (and a reply
+        // cut by a confirmed tentative capture) to settle.
         const deadline = Date.now() + INTERRUPT_SETTLE_TIMEOUT_MS
 
-        while (busyRef.current && Date.now() < deadline) {
+        while ((busyRef.current || (tentative && statusRef.current === 'speaking')) && Date.now() < deadline) {
           await new Promise(resolve => window.setTimeout(resolve, 100))
         }
+
+        bargeCapturePendingRef.current = false
 
         if (!live()) {
           return
@@ -588,20 +654,22 @@ export function useVoiceConversation({
       } catch (error) {
         if (live()) {
           notifyError(error, voiceCopy.transcriptionFailed)
-          resumeListening()
+          discard()
         }
       }
     },
-    [consumePendingResponse, focusInput, onTranscribeAudio, parkText, voiceCopy.transcriptionFailed]
+    [consumePendingResponse, focusInput, onTranscribeAudio, parkText, pendingResponse, voiceCopy.transcriptionFailed]
   )
 
   /**
    * Full-duplex barge-in monitor for the WHOLE agent turn: armed at submit,
    * live through generation (thinking) AND playback (speaking).
    *
-   * - generation phase (`busy`): speech interrupts the in-flight turn via
-   *   `onInterrupt` — the same seam as the Stop button — and cuts any TTS that
-   *   managed to start, so the stale reply never speaks.
+   * - generation phase (`busy`): a trip opens a tentative capture. Only once
+   *   it transcribes to real speech (not empty, not our own reply) is the
+   *   in-flight turn interrupted via `onInterrupt` — the same seam as the Stop
+   *   button — and any TTS that started meanwhile cut. Room noise that trips
+   *   the energy trigger leaves the turn and its reply untouched.
    * - playback phase: speech cuts playback and the captured interruption is
    *   transcribed and submitted as the next turn.
    *
@@ -628,6 +696,17 @@ export function useVoiceConversation({
         // is delivered; snapshot the reply before playback is cut or consumed.
         bargeEchoTextRef.current = duringPlayback ? (pendingResponse()?.text ?? '') : ''
         bargeCapturePendingRef.current = true
+
+        if (!duringPlayback) {
+          // Mid-generation: nothing is audible yet, so nothing is lost by
+          // waiting for the transcript. Interrupting on energy alone let room
+          // noise cancel turn after turn before any reply played.
+          bargeTentativeRef.current = true
+
+          return
+        }
+
+        bargeTentativeRef.current = false
         bargedRef.current = true
         markVoicePlaybackInterrupted()
         stopVoicePlayback()
@@ -645,6 +724,8 @@ export function useVoiceConversation({
       }
     })
   }, [pendingResponse, submitCapturedUtterance])
+
+  ensureBargeMonitorRef.current = ensureBargeMonitor
 
   // `voice.barge_in` flipping off MID-TURN disarms the live monitor too: the
   // gate above only covers creation, so a config refresh that says barge-in is
@@ -1102,7 +1183,17 @@ export function useVoiceConversation({
     if (pendingStartRef.current) {
       void startListening()
     }
-  }, [busy, enabled, muted, ensureBargeMonitor, openLiveSpeech, pendingResponse, startListening, status])
+  }, [
+    busy,
+    discardedCaptures,
+    enabled,
+    muted,
+    ensureBargeMonitor,
+    openLiveSpeech,
+    pendingResponse,
+    startListening,
+    status
+  ])
 
   // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
