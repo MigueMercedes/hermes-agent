@@ -52,6 +52,7 @@ import { copyFilePath, revealFile, shouldOfferLocalReveal } from '@/store/file-a
 import { $freeTierSignInOpen, $freeTierStatus, FREE_TIER_MODEL } from '@/store/free-tier'
 import { openFreeTierSignIn } from '@/store/free-tier-sign-in'
 import { $gateway } from '@/store/gateway'
+import { $kanbanWorkersRunning } from '@/store/kanban-workers'
 import { revealFileInTree } from '@/store/layout'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $profileRailVisible } from '@/store/profile-rail-prefs'
@@ -155,6 +156,7 @@ export function useStatusbarItems({
   const copy = t.shell.statusbar
   const freeTierCopy = t.freeTier
   const fileMenu = t.fileMenu
+  const agentsCopy = t.agents
   const primaryActiveSessionId = useStore($activeSessionId)
   const activeGatewayProfile = useStore($activeGatewayProfile)
   // What the button paints and flips is whether the terminal is ON SCREEN —
@@ -200,6 +202,12 @@ export function useStatusbarItems({
       .filter(([sid]) => sid === primaryActiveSessionId)
       .reduce((sum, [, items]) => sum + failedSubagentCount(items), 0)
   )
+
+  // Running kanban workers on every board (the shared poller starts with this
+  // subscription). Zero while the kanban plugin is off or unreachable, which
+  // leaves the button exactly as it was.
+  const kanbanRunning = useStore($kanbanWorkersRunning)
+  const agentsRunning = subagentsRunning + kanbanRunning
 
   // Backend truth for the free-tier chip. Refreshed on the ambient status
   // cadence (use-status-snapshot), never polled from here.
@@ -637,15 +645,17 @@ export function useStatusbarItems({
           subagentsFailed > 0 && 'text-destructive hover:text-destructive'
         ),
         detail:
-          subagentsRunning > 0
-            ? copy.subagents(subagentsRunning)
-            : subagentsFailed > 0
-              ? copy.failed(subagentsFailed)
-              : undefined,
+          kanbanRunning > 0
+            ? agentsCopy.runningCount(agentsRunning)
+            : subagentsRunning > 0
+              ? copy.subagents(subagentsRunning)
+              : subagentsFailed > 0
+                ? copy.failed(subagentsFailed)
+                : undefined,
         icon:
           subagentsFailed > 0 ? (
             <AlertCircle className="size-3" />
-          ) : subagentsRunning > 0 ? (
+          ) : agentsRunning > 0 ? (
             <Loader2 className="size-3 animate-spin" />
           ) : (
             <Codicon name="hubot" size="0.75rem" />
@@ -653,7 +663,16 @@ export function useStatusbarItems({
         id: 'agents',
         label: copy.agents,
         onSelect: openAgents,
-        title: agentsOpen ? copy.closeAgents : copy.openAgents,
+        title:
+          kanbanRunning > 0
+            ? [
+                agentsOpen ? copy.closeAgents : copy.openAgents,
+                copy.subagents(subagentsRunning),
+                agentsCopy.kanbanWorkersCount(kanbanRunning)
+              ].join(' · ')
+            : agentsOpen
+              ? copy.closeAgents
+              : copy.openAgents,
         toggleLabel: copy.agents,
         variant: 'action'
       },
@@ -675,7 +694,9 @@ export function useStatusbarItems({
       }
     ],
     [
+      agentsCopy,
       agentsOpen,
+      agentsRunning,
       botsShowing,
       changeWorkspaceItem,
       commandCenterOpen,
@@ -696,6 +717,7 @@ export function useStatusbarItems({
       gatewayBusyLabel,
       inferenceReady,
       inferenceStatus?.reason,
+      kanbanRunning,
       openAgents,
       profileRailVisible,
       projectName,

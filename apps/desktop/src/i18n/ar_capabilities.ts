@@ -101,6 +101,10 @@ export const arCapabilities = {
     ageSeconds: seconds => `قبل ${seconds} ث`,
     ageMinutes: minutes => `قبل ${minutes} د`,
     ageHours: hours => `قبل ${hours} س`,
+    kanbanTitle: 'عمّال كانبان',
+    kanbanOpen: 'فتح البطاقة',
+    kanbanWorkersCount: count => `${count} من عمّال كانبان`,
+    runningCount: count => `${count} قيد التشغيل`,
     durationSeconds: seconds => `${seconds} ث`,
     durationMinutes: (minutes, seconds) => `${minutes} د ${seconds} ث`,
     tokens: value => `${value} رمز`

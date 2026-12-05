@@ -2122,6 +2122,10 @@ export interface Translations extends NoticeTranslations {
     ageSeconds: (seconds: number) => string
     ageMinutes: (minutes: number) => string
     ageHours: (hours: number) => string
+    kanbanTitle: string
+    kanbanOpen: string
+    kanbanWorkersCount: (count: number) => string
+    runningCount: (count: number) => string
     ageDays: (days: number) => string
     durationSeconds: (seconds: string) => string
     durationMinutes: (minutes: number, seconds: number) => string

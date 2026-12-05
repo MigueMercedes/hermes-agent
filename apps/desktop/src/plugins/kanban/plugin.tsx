@@ -16,6 +16,7 @@ import {
   Codicon,
   type HermesPlugin,
   host,
+  KANBAN_WORKERS_AREA,
   type KeybindContribution,
   KEYBINDS_AREA,
   PALETTE_AREA,
@@ -30,6 +31,7 @@ import {
   useValue
 } from '@hermes/plugin-sdk'
 
+import { kanbanWorkersSource } from './active-workers'
 import { $boardSlug, bindApi, boardKey, fetchBoard, useKanbanScope } from './api'
 import { KanbanBoardPage } from './board'
 import { KANBAN_LOCALES } from './i18n'
@@ -116,6 +118,12 @@ const plugin: HermesPlugin = {
         area: STATUSBAR_AREAS.right,
         order: 80,
         render: () => <KanbanCount />
+      },
+      {
+        // Running workers on every board, for the status-bar Agents button.
+        id: 'workers',
+        area: KANBAN_WORKERS_AREA,
+        data: kanbanWorkersSource
       }
     ])
 

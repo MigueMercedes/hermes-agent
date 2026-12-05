@@ -19,6 +19,7 @@ import {
   atom,
   captureGatewayFileDownload,
   host,
+  type KanbanWorkerRun,
   type PluginOs,
   type PluginRestOptions,
   type PluginStorage,
@@ -439,6 +440,10 @@ export const fetchTask = async (id: string) => {
 export const fetchLog = (id: string) => call<WorkerLog>(withBoard(`/tasks/${id}/log`, { tail: '16384' }))
 
 export const fetchBoards = () => call<BoardsResponse>('/boards')
+
+/** Open worker runs on one board (never the selected-board pointer). */
+export const fetchActiveWorkers = (slug: string) =>
+  call<{ workers: KanbanWorkerRun[] }>(`/workers/active?board=${encodeURIComponent(slug)}`)
 
 export const fetchProfiles = () => call<{ profiles: KanbanProfile[] }>('/profiles')
 

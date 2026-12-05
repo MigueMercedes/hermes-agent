@@ -89,6 +89,7 @@ import { OrchestrationPanel } from './orchestration'
 import { columnMeta, type KanbanBoard, type KanbanTask, type TaskEstimate } from './types'
 import {
   $newTaskLane,
+  $openTaskRequest,
   ago,
   type ArcState,
   arcState,
@@ -1136,6 +1137,19 @@ export function KanbanBoardPage() {
     setAddStatus(requestedLane)
     $newTaskLane.set(null)
   }, [requestedLane])
+
+  // Same one-shot contract for "open this card" (the Agents panel's kanban
+  // worker rows): the opener already switched `$boardSlug` to the card's board.
+  const requestedTask = useValue($openTaskRequest)
+
+  useEffect(() => {
+    if (requestedTask === null) {
+      return
+    }
+
+    setOpenId(requestedTask)
+    $openTaskRequest.set(null)
+  }, [requestedTask])
 
   const toggleSelect = (id: string) => {
     setSelected(prev => {

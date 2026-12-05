@@ -32,6 +32,11 @@ export { columnHelp, columnLabel, type KanbanText, lockedReason, useKanban } fro
  *  persisted, so a remount can't reopen a dialog the user already dismissed. */
 export const $newTaskLane = atom<null | string>(null)
 
+/** One-shot "open this card's drawer" request, same contract as
+ *  `$newTaskLane`: the opener (the Agents panel's worker rows) switches the
+ *  board, parks the task id here and navigates; the page opens it and clears. */
+export const $openTaskRequest = atom<null | string>(null)
+
 /** Orchestration knobs (cached app-wide; the settings panel invalidates). */
 export function useOrchestration() {
   const scope = useKanbanScope()

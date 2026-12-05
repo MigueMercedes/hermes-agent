@@ -12,6 +12,7 @@ import { type Translations, useI18n } from '@/i18n'
 import { AlertCircle, CheckCircle2 } from '@/lib/icons'
 import { useEnterAnimation } from '@/lib/use-enter-animation'
 import { cn } from '@/lib/utils'
+import { $kanbanWorkers, type KanbanWorker, openKanbanWorker } from '@/store/kanban-workers'
 import { $activeSessionId } from '@/store/session'
 import {
   $subagentsBySession,
@@ -96,17 +97,71 @@ export function AgentsView({ onClose }: AgentsViewProps) {
     [subagentsBySession, activeSessionId]
   )
 
+  const kanbanWorkers = useStore($kanbanWorkers)
+
   return (
     <Panel closeLabel={t.agents.close} onClose={onClose}>
-      {tree.length === 0 ? (
+      {tree.length === 0 && kanbanWorkers.length === 0 ? (
         <PanelEmpty description={t.agents.emptyDesc} icon="hubot" title={t.agents.emptyTitle} />
       ) : (
         <>
           <PanelHeader subtitle={t.agents.subtitle} title={t.agents.title} />
-          <SubagentTree tree={tree} />
+          {kanbanWorkers.length > 0 ? <KanbanWorkersSection workers={kanbanWorkers} /> : null}
+          {tree.length > 0 ? <SubagentTree tree={tree} /> : null}
         </>
       )}
     </Panel>
+  )
+}
+
+function KanbanWorkersSection({ workers }: { workers: readonly KanbanWorker[] }) {
+  const { t } = useI18n()
+
+  return (
+    <section className="grid max-h-[40%] min-w-0 shrink-0 gap-3 overflow-y-auto overscroll-contain pr-1 pb-4">
+      <p className="text-[0.66rem] font-medium uppercase tracking-wider text-muted-foreground/70">
+        {t.agents.kanbanTitle} <span className="text-muted-foreground/50">·</span>{' '}
+        <span className="text-primary/85">{t.agents.workersActive(workers.length)}</span>
+      </p>
+      <div className="grid min-w-0 gap-3">
+        {workers.map(worker => (
+          <KanbanWorkerRow key={worker.key} worker={worker} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+export function KanbanWorkerRow({ worker }: { worker: KanbanWorker }) {
+  const { t } = useI18n()
+  const elapsed = useElapsedSeconds(true, `kanban-worker:${worker.key}`, worker.startedAtMs ?? undefined)
+  const who = worker.assignee ?? worker.profile
+  const subtitle = [worker.boardName, worker.taskId, who].filter(Boolean)
+
+  return (
+    <button
+      aria-label={`${t.agents.kanbanOpen}: ${worker.title}`}
+      className="group flex w-full min-w-0 items-start gap-2.5 text-left"
+      onClick={() => openKanbanWorker(worker)}
+      title={t.agents.kanbanOpen}
+      type="button"
+    >
+      <span className="mt-0.5 flex h-[1.1rem] shrink-0 items-center">{statusGlyph('running', t.agents)}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="wrap-anywhere text-[0.82rem] font-medium leading-[1.1rem] text-foreground/90 transition-colors group-hover:text-foreground">
+          {worker.title}
+        </span>
+        <FadeText className="text-[0.66rem] leading-[1.05rem] text-muted-foreground/65">{subtitle.join(' · ')}</FadeText>
+      </span>
+      {worker.startedAtMs !== null ? (
+        <ActivityTimerText className="mt-1 shrink-0 text-[0.6rem]" seconds={elapsed} />
+      ) : null}
+      <Codicon
+        className="mt-0.5 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-foreground"
+        name="link-external"
+        size="0.75rem"
+      />
+    </button>
   )
 }
 

@@ -154,6 +154,8 @@ export interface BoardMeta {
   description?: null | string
   is_current?: boolean
   total?: number
+  /** Cards per status (`running`, `ready`, …). */
+  counts?: Record<string, number>
   /** Board-level project directory new tasks inherit (empty = none). */
   default_workdir?: null | string
   /** Recommended workspace kind derived from default_workdir by the backend

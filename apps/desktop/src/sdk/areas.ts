@@ -39,3 +39,13 @@ export {
   type ToolMediaRendererContribution,
   type ToolMediaRendererProps
 } from '@/lib/tool-media-renderers'
+/** Running kanban workers for the status-bar Agents button and panel: the
+ *  kanban plugin registers a `KANBAN_WORKERS_AREA` data contribution
+ *  (`KanbanWorkersSource`: `boards()`, `active(board)`, `open(board, taskId)`);
+ *  core polls it and paints the rows. */
+export {
+  KANBAN_WORKERS_AREA,
+  type KanbanWorkerRun,
+  type KanbanWorkersBoard,
+  type KanbanWorkersSource
+} from '@/store/kanban-workers'
