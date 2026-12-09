@@ -238,21 +238,27 @@ interface PaneTabLabelProps extends React.ComponentProps<'button'> {
   /** `button` when the label is the activation target (preview rail);
    *  default `span` defers to the shell (zone drag/activate). */
   as?: 'button' | 'span'
+  'data-slot'?: string
 }
 
 /** Truncating label inside a `PaneTab`. `className` merges into the text span
  *  (e.g. `normal-case tracking-normal` for filenames). On a closeable tab the
  *  text clips instead of ellipsizing, so the hover mask can fade its right edge. */
 export const PaneTabLabel = React.forwardRef<HTMLElement, PaneTabLabelProps>(function PaneTabLabel(
-  { as = 'span', className, children, ...props },
+  { as = 'span', className, children, 'data-slot': slot = 'pane-tab-label', ...props },
   ref
 ) {
   const Comp = as as React.ElementType
 
   return (
     <Comp
-      className="flex h-full min-w-0 max-w-full items-center overflow-hidden px-2 text-left outline-none group-data-[vertical]/tab:h-auto group-data-[vertical]/tab:w-full group-data-[vertical]/tab:justify-center group-data-[vertical]/tab:py-2"
-      data-slot="pane-tab-label"
+      // The slot as a class: CSS with a `:has()` left of the label keys it by class, which a DOM
+      // insert does not restyle wholesale. A caller that renames the slot drops it too.
+      className={cn(
+        slot === 'pane-tab-label' && 'pane-tab-label',
+        'flex h-full min-w-0 max-w-full items-center overflow-hidden px-2 text-left outline-none group-data-[vertical]/tab:h-auto group-data-[vertical]/tab:w-full group-data-[vertical]/tab:justify-center group-data-[vertical]/tab:py-2'
+      )}
+      data-slot={slot}
       ref={ref}
       {...props}
     >

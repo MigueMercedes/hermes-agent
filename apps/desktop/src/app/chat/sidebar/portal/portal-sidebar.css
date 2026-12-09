@@ -1042,13 +1042,15 @@ button.portal-section-title:hover {
   opacity: 1;
 }
 
+/* Class subjects, not `[data-slot]`: a `:has()` left of the subject restyles the subject's whole
+   rule bucket (every data-slot element) on every DOM insert. */
 .portal-session-item[data-actions]:is(
     :hover,
     :has(:focus-visible),
     [data-state='open'],
     :has(.portal-row-action[data-state='open'])
   )
-  :is(.portal-session-meta, [data-slot='canonical-group-meta']) {
+  :is(.portal-session-meta, .canonical-group-meta) {
   opacity: 0;
 }
 
@@ -1509,11 +1511,13 @@ button.portal-section-title:hover {
   margin-top: var(--portal-sidebar-chats-pad);
 }
 
+/* Subject keyed by class (same specificity as the slot attribute): a `:has()` left of an attribute
+   subject restyles every `[data-slot]` element on each DOM insert. */
 .portal-sidebar
   [data-slot='agent-group']:has(
     > .portal-agent-body-clip > .portal-agent-sessions :is([data-session-key], [data-slot='portal-project-group'])
   )
-  + [data-slot='agent-group'] {
+  + .portal-agent-group {
   margin-top: 0;
 }
 

@@ -207,6 +207,7 @@ function AgentCard({
     <div
       aria-current={selected ? 'true' : undefined}
       aria-label={`${agent.label} · ${agent.gateway}`}
+      className="portal-agent-group"
       data-slot="agent-group"
       role="group"
     >

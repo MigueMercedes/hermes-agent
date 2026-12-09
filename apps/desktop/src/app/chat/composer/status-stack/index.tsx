@@ -445,6 +445,8 @@ function StatusTrayCard({ scrolledUp, sections }: { scrolledUp: boolean; section
   return (
     <div
       className={cn(
+        // `composer-status-tray-card`: the class subject portal-composer.css's `:has()` rules key on.
+        'composer-status-tray-card',
         composerDockCard('top'),
         // Inset (mx-2) so the stack reads slightly narrower than the composer
         // surface below it: the classic look. The redesign joins it edge to edge.

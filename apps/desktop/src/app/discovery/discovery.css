@@ -100,11 +100,17 @@
 /* While a row is lit, everything else steps back by a fifth (Figma 18924:28709, 18924:28895): the
    heading, the way on, the other rows; only the row the pointer or the keyboard is on keeps full ink.
    A click leaves focus on its row, and that alone holds nothing back. Hover paints at once
-   (DESIGN.md, quiet motion). */
+   (DESIGN.md, quiet motion).
+   Both subjects are class-keyed (a `:has()` left of a universal or bare-tag subject restyles every
+   such element on each DOM insert): `.discovery-welcome-recede` is on every child of a welcome that
+   holds places except the list itself, (0,1,0) like the old `:not(.discovery-welcome-places)`;
+   `:where()` keeps the row's class at zero so it stays (0,1,1) like the old `li:not([data-active])`. */
 :root[data-shell='portal']
   .discovery-welcome:has(.discovery-welcome-places:hover, .discovery-welcome-places :focus-visible)
-  > :not(.discovery-welcome-places),
-:root[data-shell='portal'] .discovery-welcome-places:is(:hover, :has(:focus-visible)) > li:not([data-active]) {
+  > .discovery-welcome-recede,
+:root[data-shell='portal']
+  .discovery-welcome-places:is(:hover, :has(:focus-visible))
+  > li.discovery-welcome-places-row:not([data-active]) {
   opacity: var(--portal-backdrop-opacity);
 }
 

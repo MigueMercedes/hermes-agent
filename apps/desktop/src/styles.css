@@ -1007,17 +1007,22 @@
    - data-suppress-pane-reveal-side  → kills only the hovered region's OWN side
                                          (side read from its [data-pane-side]
                                          pane ancestor), so the opposite sidebar
-                                         stays summonable while you work a pane. */
-[data-pane-shell]:has([data-suppress-pane-reveal]:hover) [data-pane-reveal-trigger] {
+                                         stays summonable while you work a pane.
+
+   The edge trigger is selected by its class, `pane-reveal-trigger` (a `:has()`
+   left of an attribute subject restyles every element with that attribute on
+   each DOM insert). No element renders a trigger today (neither the class nor
+   the old `data-pane-reveal-trigger` attribute), so these rules are idle. */
+[data-pane-shell]:has([data-suppress-pane-reveal]:hover) .pane-reveal-trigger {
   pointer-events: none;
 }
 
 [data-pane-shell]:has([data-pane-side='left'] [data-suppress-pane-reveal-side]:hover)
   [data-pane-side='left']
-  [data-pane-reveal-trigger],
+  .pane-reveal-trigger,
 [data-pane-shell]:has([data-pane-side='right'] [data-suppress-pane-reveal-side]:hover)
   [data-pane-side='right']
-  [data-pane-reveal-trigger] {
+  .pane-reveal-trigger {
   pointer-events: none;
 }
 
@@ -1111,7 +1116,9 @@
     opacity: 0;
   }
 
-  [data-sidebar='menu-item']:has(> [data-sidebar='menu-action']) > [data-sidebar='menu-button'] {
+  /* Class subject (same specificity as the attribute): a `:has()` left of an attribute subject
+     restyles every `[data-sidebar]` element on each DOM insert. */
+  [data-sidebar='menu-item']:has(> [data-sidebar='menu-action']) > .sidebar-menu-button {
     padding-right: calc(var(--spacing) * 8);
   }
 
@@ -2647,13 +2654,16 @@ body.guest-pointer-lock :is(webview, iframe) {
    case the scaffold gap is the target and the flex gap already overshoots it.
    Topping up to the full block gap here is what made a live run relax between
    rows and then tighten once it rehydrated into one bubble. A bubble carrying
-   an open diff is excluded — it keeps the full gap, same as in-flow. */
+   an open diff is excluded — it keeps the full gap, same as in-flow.
+   The subject is keyed by the root's class (same specificity as its slot): a
+   `:has()` left of an attribute subject restyles every `[data-slot]` element
+   on each DOM insert. */
 [data-slot='aui_turn-pair']
   > [data-slot='aui_assistant-message-root']:has(
     > [data-slot='aui_assistant-message-content']
       > :is([data-slot='tool-block'], [data-slot='aui_thinking-disclosure'], [data-slot='aui_turn-activity']):last-child
   ):not(:has([data-file-edit]))
-  + [data-slot='aui_assistant-message-root']:has(
+  + .aui-assistant-message-root:has(
     > [data-slot='aui_assistant-message-content']
       > :is(
         [data-slot='tool-block'],

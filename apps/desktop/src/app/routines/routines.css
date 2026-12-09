@@ -461,7 +461,12 @@
   transition: opacity var(--portal-motion-fast) var(--portal-ease);
 }
 
-.routines-runs-row:is(:hover, :focus-within, :has(+ .routines-runs-reason)) .routines-runs-action > * {
+/* Class-keyed subjects behind `:has()` (`td`, `*` would be restyled document-wide on every DOM
+   insert). Every cell of a run row carries `routines-runs-cell` and every child of its action
+   cell `routines-runs-action-item`; one class more still only outranks `.routines-runs-action > *`. */
+.routines-runs-row:is(:hover, :focus-within, :has(+ .routines-runs-reason))
+  .routines-runs-action
+  > .routines-runs-action-item {
   opacity: 1;
 }
 

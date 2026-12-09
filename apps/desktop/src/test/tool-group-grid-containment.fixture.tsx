@@ -277,7 +277,7 @@ const sessionView: SessionView = {
 function FixtureAssistantMessage() {
   return (
     <MessagePrimitive.Root
-      className="group flex w-full min-w-0 max-w-full flex-col gap-0 self-start overflow-hidden"
+      className="aui-assistant-message-root group flex w-full min-w-0 max-w-full flex-col gap-0 self-start overflow-hidden"
       data-role="assistant"
       data-slot="aui_assistant-message-root"
     >

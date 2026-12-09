@@ -91,8 +91,10 @@ function Places({ nextRef, onNext, subtitleId, titleId }: PlacesProps) {
 
   return (
     <>
-      <p className="discovery-welcome-eyebrow">{copy.eyebrow}</p>
-      <div className="discovery-welcome-heading">
+      {/* `discovery-welcome-recede`: every child of the welcome but the places list steps back while
+          a place is lit (discovery.css). */}
+      <p className="discovery-welcome-eyebrow discovery-welcome-recede">{copy.eyebrow}</p>
+      <div className="discovery-welcome-heading discovery-welcome-recede">
         <h1 className="discovery-welcome-title" id={titleId}>
           {copy.title}
         </h1>
@@ -131,7 +133,7 @@ function Places({ nextRef, onNext, subtitleId, titleId }: PlacesProps) {
           const { example, line } = copy.lines[row]
 
           return (
-            <li data-active={active || undefined} key={row}>
+            <li className="discovery-welcome-places-row" data-active={active || undefined} key={row}>
               <button
                 aria-label={`${name}: ${line} ${example}`}
                 className="discovery-welcome-place"
@@ -159,11 +161,11 @@ function Places({ nextRef, onNext, subtitleId, titleId }: PlacesProps) {
           )
         })}
       </ul>
-      <div className="discovery-welcome-lead">
+      <div className="discovery-welcome-lead discovery-welcome-recede">
         <h2 className="discovery-welcome-lead-title">{copy.style.title}</h2>
         <p className="discovery-welcome-lead-line">{copy.style.line}</p>
       </div>
-      <div className="discovery-welcome-actions">
+      <div className="discovery-welcome-actions discovery-welcome-recede">
         <Button className="discovery-welcome-action" onClick={onNext} ref={nextRef}>
           {copy.style.action}
         </Button>
