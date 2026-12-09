@@ -89,6 +89,8 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'hermes.desktop.videoPlaybackSpeed',
   // Preview: where an agent-opened page lands.
   'hermes.desktop.agentPreviewsPopOut',
+  // Side panel: hide it when its last tab closes instead of falling back to Overview.
+  'hermes.desktop.closeSidePanelWithLastTab',
   // Model picker.
   'hermes.desktop.collapsed-providers',
   'hermes.desktop.favorite-models',

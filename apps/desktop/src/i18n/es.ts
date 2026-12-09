@@ -1162,6 +1162,9 @@ export const esOverrides = {
       agentPreviewPopOutTitle: 'Abrir las vistas previas del agente en una ventana aparte',
       agentPreviewPopOutDesc:
         'Cuando un agente te abre una página web, se muestra en su propia ventana del navegador en vez del panel lateral. Los archivos siguen abriéndose en el panel.',
+      closeSidePanelWithLastTabTitle: 'Cerrar el panel lateral con su última pestaña',
+      closeSidePanelWithLastTabDesc:
+        'Al cerrar la última pestaña del panel lateral, el panel se oculta en vez de quedarse abierto en Overview. El botón del panel sigue abriendo Overview.',
       fileBrowserTitle: 'Explorador de archivos',
       fileBrowserDesc:
         'Muestra el explorador de archivos junto al chat cuando hay un espacio de trabajo abierto. El botón de la barra de título también cambia este ajuste.',

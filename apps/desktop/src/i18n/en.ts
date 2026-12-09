@@ -1097,6 +1097,9 @@ export const en: Translations = {
       agentPreviewPopOutTitle: 'Open Agent Previews in a Separate Window',
       agentPreviewPopOutDesc:
         'When an agent opens a web page for you, show it in its own Browser window instead of the side panel. Files still open in the panel.',
+      closeSidePanelWithLastTabTitle: 'Close the Side Panel with Its Last Tab',
+      closeSidePanelWithLastTabDesc:
+        'Closing the last tab in the side panel hides the panel instead of leaving it open on Overview. The panel toggle still opens Overview.',
       fileBrowserTitle: 'File Browser',
       fileBrowserDesc:
         'Show the file browser beside the chat when a workspace is open. The titlebar toggle changes this too.',

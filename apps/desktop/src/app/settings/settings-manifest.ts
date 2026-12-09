@@ -263,6 +263,15 @@ export const SETTINGS_MANIFEST = {
       // Only a shell that can open Browser windows has anything to switch.
       available: () => typeof window !== 'undefined' && typeof window.hermesDesktop?.openBrowserWindow === 'function'
     },
+    closeSidePanelWithLastTab: {
+      ...appearanceSetting(
+        'window-layout',
+        ['side panel', 'right sidebar', 'panel', 'overview', 'close', 'last tab', 'tabs', 'hide'],
+        'closeSidePanelWithLastTab'
+      ),
+      // The redesign's side panel is the one that falls back to Overview.
+      available: portal => portal
+    },
     composerPopout: appearanceSetting(
       'window-layout',
       ['composer', 'floating', 'drag', 'popout', 'pop out', 'dock', 'lock', 'peel', 'input'],
