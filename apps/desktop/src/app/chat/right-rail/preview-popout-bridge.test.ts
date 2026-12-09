@@ -221,6 +221,31 @@ describe('preview pop-out bridge', () => {
     }
   })
 
+  it('navigates only the pop-out that shows the named tab', async () => {
+    isBrowserWindow.mockReturnValue(true)
+    window.history.replaceState(null, '', '/?win=browser&tab=url:browser-a')
+    const { $previewTabs } = await import('@/store/preview')
+    const url = (u: string) => ({ kind: 'url' as const, label: u, source: u, url: u })
+
+    $previewTabs.set([{ id: 'url:browser-a', pinned: false, sessionId: 'sess-a', target: url('https://a.example') }])
+
+    const { installPopoutPreviewResponder, navigatePopoutBrowser } = await import('./preview-popout-bridge')
+    const stop = installPopoutPreviewResponder()
+
+    try {
+      // Another window's tab: this pop-out ignores it.
+      expect(navigatePopoutBrowser('url:browser-b', 'https://b.example/next')).toBe(true)
+      expect($previewTabs.get()[0].target.url).toBe('https://a.example')
+
+      expect(navigatePopoutBrowser('url:browser-a', 'https://a.example/next', 'Next')).toBe(true)
+      expect($previewTabs.get()[0].target).toMatchObject({ label: 'Next', url: 'https://a.example/next' })
+    } finally {
+      stop()
+      $previewTabs.set([])
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('installs no responder outside the browser pop-out window', async () => {
     isBrowserWindow.mockReturnValue(false)
 

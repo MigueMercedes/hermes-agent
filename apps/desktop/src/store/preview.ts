@@ -1449,8 +1449,11 @@ export function openPreview(
   profile?: null | string,
   /** Explicit gateway connection owning `runtimeId` (e.g. a pooled background tile
    *  whose stored session id has not bound yet). */
-  ownerConnectionId?: null | string
-) {
+  ownerConnectionId?: null | string,
+  /** `reveal: false` adds or retargets the tab without fronting it or opening
+   *  the side panel: the caller pops it out into its own window next. */
+  { reveal = true }: { reveal?: boolean } = {}
+): RightRailTabId {
   // Stamp the tip, not an alias: the alias map is memory-only, so a tab
   // stamped with a rotated-away id would be orphaned by the next relaunch.
   const owner = currentSessionId(requestedOwner)
@@ -1501,6 +1504,7 @@ export function openPreview(
   // dismissed side panes are back in place to receive it. Background owners
   // (a tile's tab, a hidden session) never open someone else's side.
   if (
+    reveal &&
     (Boolean(existing?.pinned) || owner === focusedOwner) &&
     $portalShell.get() &&
     !$narrowViewport.get()
@@ -1516,6 +1520,10 @@ export function openPreview(
 
     setPendingRuntime(id, tab.sessionId == null && !tab.pinned ? runtimeId : null)
 
+    if (!reveal) {
+      return
+    }
+
     if (!$visiblePreviewTabs.get().some(item => item.id === id)) {
       rememberActiveTab(owner, id)
 
@@ -1526,6 +1534,9 @@ export function openPreview(
     selectRightRailTab(id)
     $previewReveal.set({ id, seq: ($previewReveal.get()?.seq ?? 0) + 1 })
   }, () => $layoutTree.get())
+
+  // The tab this open landed in, for callers that act on it next (pop-out).
+  return id
 }
 
 /** Signaled by every explicit `openPreview` so `preview-tile.tsx` can surface

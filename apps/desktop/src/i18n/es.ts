@@ -1159,6 +1159,9 @@ export const esOverrides = {
       composerPopoutTitle: 'Compositor flotante',
       composerPopoutDesc:
         'Permite arrastrar el compositor fuera de su posición fija. Si está desactivado, permanece anclado abajo.',
+      agentPreviewPopOutTitle: 'Abrir las vistas previas del agente en una ventana aparte',
+      agentPreviewPopOutDesc:
+        'Cuando un agente te abre una página web, se muestra en su propia ventana del navegador en vez del panel lateral. Los archivos siguen abriéndose en el panel.',
       fileBrowserTitle: 'Explorador de archivos',
       fileBrowserDesc:
         'Muestra el explorador de archivos junto al chat cuando hay un espacio de trabajo abierto. El botón de la barra de título también cambia este ajuste.',

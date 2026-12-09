@@ -87,6 +87,8 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'hermes.desktop.completionSoundVariantId',
   'hermes.desktop.hapticsMuted',
   'hermes.desktop.videoPlaybackSpeed',
+  // Preview: where an agent-opened page lands.
+  'hermes.desktop.agentPreviewsPopOut',
   // Model picker.
   'hermes.desktop.collapsed-providers',
   'hermes.desktop.favorite-models',

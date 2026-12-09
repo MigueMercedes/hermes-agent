@@ -1094,6 +1094,9 @@ export const en: Translations = {
         'Let Hermes spotlight each step as it guides you through the app. Turns off automatically after your first 30 days; you can turn it back on.',
       composerPopoutTitle: 'Floating Composer',
       composerPopoutDesc: 'Allow dragging the composer out of its dock. When off, it stays docked at the bottom.',
+      agentPreviewPopOutTitle: 'Open Agent Previews in a Separate Window',
+      agentPreviewPopOutDesc:
+        'When an agent opens a web page for you, show it in its own Browser window instead of the side panel. Files still open in the panel.',
       fileBrowserTitle: 'File Browser',
       fileBrowserDesc:
         'Show the file browser beside the chat when a workspace is open. The titlebar toggle changes this too.',

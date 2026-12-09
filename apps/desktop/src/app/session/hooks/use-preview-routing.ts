@@ -25,6 +25,8 @@ import {
   storedSessionIdForRuntimeId
 } from '@/store/session-states'
 
+import { openAgentPreviewInWindow } from './agent-preview-window'
+
 type EventHandler = (event: GatewayEvent) => void
 
 interface PreviewRoutingOptions {
@@ -127,15 +129,33 @@ export function usePreviewRouting({ baseHandleGatewayEvent, currentCwd, requestG
               const ownerConnectionId =
                 runtimeOwner && typeof runtimeOwner === 'object' ? runtimeOwner.connectionId : undefined
 
-              openPreview(
-                renderedHtmlTarget(trimmedLabel ? { ...reached, label: trimmedLabel } : reached),
-                previewOwnerForEvent(event.session_id),
-                // The runtime that ran the tool, should its stored id lag.
-                event.session_id || undefined,
-                // Its profile: another profile's pinned Browser is not its to navigate.
-                event.session_id ? previewScopeForRuntime(event.session_id) : undefined,
-                ownerConnectionId
-              )
+              const opened = renderedHtmlTarget(trimmedLabel ? { ...reached, label: trimmedLabel } : reached)
+
+              const openTab = (reveal = true) =>
+                openPreview(
+                  opened,
+                  previewOwnerForEvent(event.session_id),
+                  // The runtime that ran the tool, should its stored id lag.
+                  event.session_id || undefined,
+                  // Its profile: another profile's pinned Browser is not its to navigate.
+                  event.session_id ? previewScopeForRuntime(event.session_id) : undefined,
+                  ownerConnectionId,
+                  { reveal }
+                )
+
+              // «Open agent previews in a separate window» (off by default).
+              const inWindow = openAgentPreviewInWindow(opened, {
+                fromActiveChat:
+                  !event.session_id ||
+                  event.session_id === $focusedRuntimeId.get() ||
+                  event.session_id === $activeSessionId.get(),
+                openTab: () => openTab(false),
+                owner: previewCloserForEvent(event.session_id)
+              })
+
+              if (!inWindow) {
+                openTab()
+              }
             }
           )
         }

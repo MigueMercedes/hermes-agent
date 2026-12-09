@@ -17,6 +17,7 @@ import { Check, Download, Loader2, Palette, Trash2 } from '@/lib/icons'
 import { selectableCardClass } from '@/lib/selectable-card'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
+import { $agentPreviewsPopOut, setAgentPreviewsPopOut } from '@/store/agent-preview-popout'
 import { $backdrop, setBackdrop } from '@/store/backdrop'
 import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, setChatTextScale } from '@/store/chat-text-scale'
 import { $composerPopoutGesturesEnabled, setComposerPopoutGesturesEnabled } from '@/store/composer-popout'
@@ -70,6 +71,7 @@ import {
 } from '@/store/translucency'
 import { $userBubbleTransparency, setUserBubbleTransparency } from '@/store/user-bubble-transparency'
 import { $vibeHeartsEnabled, setVibeHeartsEnabled } from '@/store/vibe-hearts-enabled'
+import { canOpenBrowserWindow } from '@/store/windows'
 import { $zoomPercent, setZoomPercent } from '@/store/zoom'
 import { getBaseColors, useTheme } from '@/themes/context'
 import { installVscodeThemeFromMarketplace } from '@/themes/install'
@@ -1226,6 +1228,26 @@ function FileBrowserRow() {
   )
 }
 
+function AgentPreviewPopOutRow() {
+  const { t } = useI18n()
+  const a = t.settings.appearance
+  const enabled = useStore($agentPreviewsPopOut)
+
+  if (!canOpenBrowserWindow()) {
+    return null
+  }
+
+  return (
+    <ToggleRow
+      checked={enabled}
+      description={a.agentPreviewPopOutDesc}
+      id={settingElementId(ids.agentPreviewPopOut)}
+      label={a.agentPreviewPopOutTitle}
+      onChange={setAgentPreviewsPopOut}
+    />
+  )
+}
+
 function ComposerPopoutRow() {
   const { t } = useI18n()
   const a = t.settings.appearance
@@ -1346,6 +1368,7 @@ function AppearanceBehaviorSettings({ subpage }: AppearanceSettingsProps) {
       {show('general') && <ModelPricingRow />}
       {show('window-layout') && <FileBrowserRow />}
       {show('window-layout') && <ComposerPopoutRow />}
+      {show('window-layout') && <AgentPreviewPopOutRow />}
       {show('general') && <ResumeLastSessionSetting />}
       {show('chat-display') && <ReactionsRow />}
       {show('general') && <TipsRow />}
@@ -1413,6 +1436,7 @@ export function AppearanceAdvancedSettings() {
         <BackdropRow />
         <FileBrowserRow />
         <ComposerPopoutRow />
+        <AgentPreviewPopOutRow />
         <ResumeLastSessionSetting />
         {/* Tips and tours: the overview's one "Tips & guided tours" switch, with the tip reset. */}
         <div id={settingElementId(ids.pet)}>

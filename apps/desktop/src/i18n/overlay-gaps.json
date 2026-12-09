@@ -1086,6 +1086,8 @@
   "sendDiagnostics.upload": ["ru"],
   "sendDiagnostics.uploadIdFallback": ["ru"],
   "sendDiagnostics.uploading": ["ru"],
+  "settings.appearance.agentPreviewPopOutDesc": ["ar","de","fr","ja","ru","zh","zh-hant"],
+  "settings.appearance.agentPreviewPopOutTitle": ["ar","de","fr","ja","ru","zh","zh-hant"],
   "settings.appearance.appActionsDesc": ["ar"],
   "settings.appearance.appActionsLeft": ["ar"],
   "settings.appearance.appActionsRight": ["ar"],
