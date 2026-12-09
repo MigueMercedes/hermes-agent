@@ -14,7 +14,9 @@ const RULES: Array<[string, string]> = [
 ].map(match => [match[1]!.trim(), match[2]!])
 
 /** The rules that style the Desktop group chat row's member count. */
-const META_RULES = RULES.filter(([selector]) => selector.includes("[data-slot='group-chat-meta']"))
+const META_RULES = RULES.filter(
+  ([selector]) => selector.includes("[data-slot='group-chat-meta']") || selector.includes('.group-chat-meta')
+)
 
 describe('a Desktop group chat row yields its member count to the row ellipsis', () => {
   it('fades the count out on hover, keyboard focus or an open menu, in the shared row swap', () => {
@@ -31,8 +33,8 @@ describe('a Desktop group chat row yields its member count to the row ellipsis',
     expect(selector).toContain(':has(:focus-visible)')
     expect(selector).toContain("[data-state='open']")
     expect(selector).toContain(":has(.portal-row-action[data-state='open'])")
-    expect(selector).toContain('.portal-session-meta > :not(.portal-session-source-badge)')
-    expect(selector).toContain("[data-slot='canonical-group-meta']")
+    expect(selector).toContain('.portal-session-meta > .portal-session-meta-item')
+    expect(selector).toContain('.canonical-group-meta')
   })
 
   it('keeps the count readable on touch, where the action never yields the slot', () => {

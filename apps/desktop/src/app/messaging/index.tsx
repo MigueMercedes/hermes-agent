@@ -1266,7 +1266,7 @@ function PlatformDetail({
           waiting — an empty-state card here would be permanent chrome on a
           page that is usually about credentials, not approvals. */}
       {pending.length > 0 && (
-        <section>
+        <section className="page-scroll-passthrough">
           <SectionTitle>{m.pendingRequests(pending.length)}</SectionTitle>
           <div className="mt-1 grid gap-1">
             {pending.map(user => {
@@ -1298,7 +1298,7 @@ function PlatformDetail({
       )}
 
       {approved.length > 0 && (
-        <section>
+        <section className="page-scroll-passthrough">
           <SectionTitle>{m.approvedUsers(approved.length)}</SectionTitle>
           <div className="mt-1 grid gap-1">
             {approved.map(user => (
@@ -1323,7 +1323,7 @@ function PlatformDetail({
       )}
 
       {platform.relay_fronted && (
-        <section>
+        <section className="page-scroll-passthrough">
           <RelayLinkSetup
             // A new backend or profile is a new flow: no code, poll or account list carries over.
             key={`${typeof scopeProfile === 'object' && scopeProfile !== null ? `${scopeProfile.connectionId ?? 'local'}:${scopeProfile.profile ?? ''}` : `${connectionId ?? 'local'}:${scopeProfile ?? ''}`}:${platform.id}`}
@@ -1385,7 +1385,7 @@ function DirectSetupSections({
   return (
     <>
       {platform.id === 'telegram' && (
-        <section>
+        <section className="page-scroll-passthrough">
           <SectionTitle>{m.telegramQr.quickSetup}</SectionTitle>
           <div className="mt-3">
             <TelegramQrSetup onApplied={onTelegramApplied} platform={platform} scopeProfile={scopeProfile} />
@@ -1393,7 +1393,7 @@ function DirectSetupSections({
         </section>
       )}
 
-      <section>
+      <section className="page-scroll-passthrough">
         <SectionTitle>{m.getCredentials}</SectionTitle>
         <p className="mt-1 text-[length:var(--conversation-caption-font-size)] leading-(--conversation-caption-line-height) text-(--ui-text-tertiary)">
           {introCopy(platform, m)}
@@ -1425,7 +1425,7 @@ function DirectSetupSections({
         )}
       </section>
 
-      <section>
+      <section className="page-scroll-passthrough">
         <SectionTitle>{m.required}</SectionTitle>
         <div className="mt-3 grid gap-1">
           {requiredFields.length > 0 ? (
@@ -1448,7 +1448,7 @@ function DirectSetupSections({
       </section>
 
       {optionalFields.length > 0 && (
-        <section>
+        <section className="page-scroll-passthrough">
           <SectionTitle>{m.recommended}</SectionTitle>
           <div className="mt-3 grid gap-1">
             {optionalFields.map(field => (
@@ -1466,7 +1466,7 @@ function DirectSetupSections({
       )}
 
       {hiddenCount > 0 && (
-        <section>
+        <section className="page-scroll-passthrough">
           <button
             className="flex w-full items-center justify-between gap-2 py-0.5 text-left text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground transition-colors hover:text-foreground"
             onClick={() => setShowAdvanced(value => !value)}

@@ -90,7 +90,7 @@ export function CatalogPlatformList({
   }
 
   return (
-    <section className="mt-3">
+    <section className="page-scroll-passthrough mt-3">
       {title}
       <ul className="mt-1 space-y-1">
         {rows.map(row => (
@@ -272,7 +272,7 @@ export function CatalogPlatformDetail({
       </header>
 
       {row.blocked ? (
-        <section className={cn('grid gap-1', CAPTION)} data-testid="catalog-blocked">
+        <section className={cn('page-scroll-passthrough grid gap-1', CAPTION)} data-testid="catalog-blocked">
           <p>{blockedReason}</p>
           <p>
             {c.runCommand} <code className="rounded bg-muted px-1 py-0.5 text-foreground">{row.install_command}</code>

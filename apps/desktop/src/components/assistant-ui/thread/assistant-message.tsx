@@ -318,7 +318,9 @@ const AssistantMessageBody: FC<AssistantMessageProps & { collapsedNotice?: null 
   return (
     <MessagePrimitive.Root
       className={cn(
-        'flex w-full min-w-0 max-w-full flex-col gap-0 self-start overflow-hidden',
+        // `aui-assistant-message-root` mirrors the slot as a class: styles.css keys a `:has()`
+        // sibling rule on it, which a DOM insert does not restyle wholesale.
+        'aui-assistant-message-root flex w-full min-w-0 max-w-full flex-col gap-0 self-start overflow-hidden',
         collapsedNotice && 'pb-(--conversation-turn-gap)'
       )}
       data-approval-activity-only={approval && activityOnly ? '' : undefined}

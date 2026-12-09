@@ -452,6 +452,8 @@ function SessionRowTrailingMeta({
   const label = (
     <PortalTypeLabel
       align="end"
+      // Live, the label is a direct child of the meta and takes part in the row's hover swap.
+      className={live ? 'portal-session-meta-item' : undefined}
       live={live}
       onTransitionStart={onTransitionStart}
       segments={segments}
@@ -459,26 +461,38 @@ function SessionRowTrailingMeta({
     />
   )
 
+  // Every direct child but the source badge carries `portal-session-meta-item`: the row's hover
+  // swap (portal-sidebar.css) fades them by that class, a cheap `:has()` subject.
   return (
     <span className="portal-session-meta" data-slot="session-meta">
       {profile && (
         <>
           <OverflowTip label={profile} placement="row">
-            <span aria-label={`${t.simplifiedAgents.agents}: ${profile}`} className="portal-session-meta-agent">
+            <span
+              aria-label={`${t.simplifiedAgents.agents}: ${profile}`}
+              className="portal-session-meta-agent portal-session-meta-item"
+            >
               {profile}
             </span>
           </OverflowTip>
-          <span aria-hidden="true" className="portal-session-meta-sep">
+          <span aria-hidden="true" className="portal-session-meta-sep portal-session-meta-item">
             ·
           </span>
         </>
       )}
-      {!showAgent && pinned && <span aria-label={t.sidebar.pinned} className="sr-only" role="img" />}
+      {!showAgent && pinned && (
+        <span aria-label={t.sidebar.pinned} className="sr-only portal-session-meta-item" role="img" />
+      )}
       {messagingSource && <SessionSourceBadge source={messagingSource} />}
       {live ? (
         label
       ) : (
-        <time aria-label={`${age}, ${absolute}`} dateTime={iso} title={absolute}>
+        <time
+          aria-label={`${age}, ${absolute}`}
+          className="portal-session-meta-item"
+          dateTime={iso}
+          title={absolute}
+        >
           {label}
         </time>
       )}

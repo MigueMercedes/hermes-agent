@@ -214,7 +214,7 @@ function LegacyGroupChatRow({ active, group, label, members, onDisband, onOpen }
           >
             <Codicon className="portal-group-icon" name="organization" />
             <span className="portal-session-title">{group}</span>
-            <span className="portal-session-meta" data-slot="group-chat-meta">
+            <span className="portal-session-meta group-chat-meta" data-slot="group-chat-meta">
               {b.group.memberCount(members.length)}
             </span>
           </RowButton>

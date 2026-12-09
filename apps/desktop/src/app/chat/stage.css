@@ -60,9 +60,12 @@
    pane, a software keyboard, or a `chat.empty` plugin rendering its own empty
    screen needs the ordinary bottom dock so the composer never floats on top of it. */
 @container chat-stage (min-height: 34rem) {
+  /* Class subject (same specificity as the data-slot it replaces): a `:has()`
+     left of an attribute subject restyles every `[data-slot]` element on each
+     DOM insert. */
   :root[data-shell='portal']
     [data-chat-landing='true']:where(:not(:has([data-chat-empty-host]:not(:empty))))
-    [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out]) {
+    .composer-dock[data-redesigned-composer]:not([data-popped-out]) {
     top: calc(50% - 0.9375rem);
     bottom: auto;
     translate: -50% -50%;
@@ -71,7 +74,7 @@
 
   :root[data-shell='portal']
     [data-chat-landing='true']:where(:not(:has([data-chat-empty-host]:not(:empty))))
-    [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before {
+    .composer-dock[data-redesigned-composer]:not([data-popped-out])::before {
     content: none;
   }
 }

@@ -1082,17 +1082,17 @@ button.portal-section-title:hover {
   pointer-events: none;
 }
 
+/* Class subjects, not `:not(.badge)` / `[data-slot]`: a `:has()` left of the subject restyles the
+   subject's whole rule bucket on every DOM insert. `.portal-session-meta-item` is on every direct
+   child of a meta except the source badge, and `.portal-session-meta >` keeps the :is() at the
+   (0,2,0) specificity its old first argument gave it. */
 .portal-session-item[data-actions]:is(
     :hover,
     :has(:focus-visible),
     [data-state='open'],
     :has(.portal-row-action[data-state='open'])
   ):not(:has(.portal-session-source-badge:is(:hover, :focus-visible, [data-state='open'])))
-  :is(
-    .portal-session-meta > :not(.portal-session-source-badge),
-    [data-slot='canonical-group-meta'],
-    [data-slot='group-chat-meta']
-  ) {
+  :is(.portal-session-meta > .portal-session-meta-item, .canonical-group-meta, .group-chat-meta) {
   opacity: 0;
 }
 
@@ -1553,11 +1553,13 @@ button.portal-section-title:hover {
   margin-top: var(--portal-sidebar-chats-pad);
 }
 
+/* Subject keyed by class (same specificity as the slot attribute): a `:has()` left of an attribute
+   subject restyles every `[data-slot]` element on each DOM insert. */
 .portal-sidebar
   [data-slot='agent-group']:has(
     > .portal-agent-body-clip > .portal-agent-sessions :is([data-session-key], [data-slot='portal-project-group'])
   )
-  + [data-slot='agent-group'] {
+  + .portal-agent-group {
   margin-top: 0;
 }
 

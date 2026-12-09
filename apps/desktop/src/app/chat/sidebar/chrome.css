@@ -1,0 +1,8 @@
+/* A group header's figures step aside while its actions hold keyboard focus or an open menu, so the
+   controls overlaid on them read alone (the hover case stays a Tailwind `group-hover` utility).
+   Plain CSS with a class subject rather than Tailwind's `group-has-*`, which compiles to a universal
+   subject behind `:has()` and restyles the whole document on every DOM insert. `:where()` keeps
+   the utility's (0,1,0) specificity. */
+:where(.group\/group-actions:has(:focus-visible, [data-state='open'])) .sidebar-group-facts {
+  opacity: 0;
+}

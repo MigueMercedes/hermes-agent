@@ -181,8 +181,13 @@ function PortalAgentMenuItems({
           sideOffset={12}
         >
           {/* The tooltip trigger would rename the row's slot; it stays a menu row, so it keeps the
-              menu's row inset and its icon lines up with the rows above. */}
-          <kit.Item data-slot="dropdown-menu-item" onSelect={() => setSidebarAgentHidden(owner, true)}>
+              menu's row inset and its icon lines up with the rows above. The class pairs the slot
+              the way DropdownMenuItem does, for the context-menu kit too. */}
+          <kit.Item
+            className="dropdown-menu-item"
+            data-slot="dropdown-menu-item"
+            onSelect={() => setSidebarAgentHidden(owner, true)}
+          >
             <EyeOff aria-hidden />
             <span className="flex-1">{c.hide}</span>
             <Info aria-hidden className="portal-hide-info" />

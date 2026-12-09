@@ -139,7 +139,7 @@
 :root[data-shell='portal']
   [data-zone-tabstrip]
   [role='tab']:has(.chat-agent-tab-avatar[data-compact])
-  [data-slot='pane-tab-label'] {
+  .pane-tab-label {
   display: none;
 }
 
@@ -156,9 +156,12 @@
   max-inline-size: none;
 }
 
+/* `.pane-tab-lead` is the span tree-group.tsx wraps a tab's lead in (the only place the avatar
+   lives); keyed by that class, a DOM insert does not restyle every first-child span. One class more
+   than `span:first-child`; nothing else sets the lead's margin. */
 :root[data-shell='portal'] [data-zone-tabstrip] [role='tab']:has(.chat-agent-tab-avatar[data-compact])
   > .pane-tab-content
-  > span:first-child {
+  > span.pane-tab-lead:first-child {
   margin-inline: 0;
 }
 

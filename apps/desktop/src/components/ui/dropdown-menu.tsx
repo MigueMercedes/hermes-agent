@@ -512,8 +512,10 @@ function DropdownMenuItem({
   className,
   inset,
   variant = 'default',
+  'data-slot': slot = 'dropdown-menu-item',
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Item> & {
+  'data-slot'?: string
   inset?: boolean
   variant?: 'default' | 'destructive'
 }) {
@@ -522,6 +524,9 @@ function DropdownMenuItem({
   return (
     <DropdownMenuPrimitive.Item
       className={cn(
+        // The slot as a class: CSS with a `:has()` left of the row keys it by class, which a DOM
+        // insert does not restyle wholesale. A caller that renames the slot drops it too.
+        slot === 'dropdown-menu-item' && 'dropdown-menu-item',
         menuItemClass,
         menuItemFocusClass,
         searchHoverClass,
@@ -529,7 +534,7 @@ function DropdownMenuItem({
         className
       )}
       data-inset={inset}
-      data-slot="dropdown-menu-item"
+      data-slot={slot}
       data-variant={variant}
       {...props}
       {...hoverProps}
@@ -671,8 +676,10 @@ function DropdownMenuSubTrigger({
   inset,
   hideChevron = false,
   children,
+  'data-slot': slot = 'dropdown-menu-sub-trigger',
   ...props
 }: Omit<React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>, 'ref'> & {
+  'data-slot'?: string
   inset?: boolean
   /** Suppress the trailing caret — for triggers that own their right-side affordance. */
   hideChevron?: boolean
@@ -723,12 +730,14 @@ function DropdownMenuSubTrigger({
   return (
     <DropdownMenuPrimitive.SubTrigger
       className={cn(
+        // The slot as a class, like DropdownMenuItem's.
+        slot === 'dropdown-menu-sub-trigger' && 'dropdown-menu-sub-trigger',
         searchHoverClass,
         "flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs focus-visible:outline-hidden select-none focus:bg-(--ui-control-active-background) focus:text-foreground data-[inset]:pl-7 data-[state=open]:bg-(--ui-control-active-background) data-[state=open]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5 [&_svg:not([class*='text-'])]:text-(--ui-text-tertiary)",
         className
       )}
       data-inset={inset}
-      data-slot="dropdown-menu-sub-trigger"
+      data-slot={slot}
       {...props}
       {...hoverProps}
       ref={triggerRef}

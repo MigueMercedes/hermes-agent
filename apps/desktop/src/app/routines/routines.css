@@ -437,7 +437,7 @@
 /* The row's fill is the row itself, card-wide: the whole band lights up under the pointer or while
    it holds focus, and an open reason keeps its run's band, so the pair reads as one row. */
 .routines-runs-row:is(:hover, :focus-within) td,
-.routines-runs-row:has(+ .routines-runs-reason) td,
+.routines-runs-row:has(+ .routines-runs-reason) td.routines-runs-cell,
 .routines-runs-row + .routines-runs-reason td {
   background: var(--portal-surface-row-hover);
 }
@@ -458,7 +458,12 @@
   transition: opacity var(--portal-motion-fast) var(--portal-ease);
 }
 
-.routines-runs-row:is(:hover, :focus-within, :has(+ .routines-runs-reason)) .routines-runs-action > * {
+/* Class-keyed subjects behind `:has()` (`td`, `*` would be restyled document-wide on every DOM
+   insert). Every cell of a run row carries `routines-runs-cell` and every child of its action
+   cell `routines-runs-action-item`; one class more still only outranks `.routines-runs-action > *`. */
+.routines-runs-row:is(:hover, :focus-within, :has(+ .routines-runs-reason))
+  .routines-runs-action
+  > .routines-runs-action-item {
   opacity: 1;
 }
 

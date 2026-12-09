@@ -1490,7 +1490,7 @@ export function ChatBar({
             them out here is what makes that impossible rather than excluded. */}
         <div
           className={cn(
-            'group/composer-dock z-30 flex flex-col',
+            'group/composer-dock composer-dock z-30 flex flex-col',
             poppedOut ? 'fixed max-w-[calc(100vw-1.5rem)]' : 'absolute bottom-0 left-1/2 max-w-full -translate-x-1/2'
           )}
           data-compact-composer={compactSheet.enabled && !surfaceMode.portal ? '' : undefined}
@@ -1549,6 +1549,12 @@ export function ChatBar({
           <ComposerPrimitive.Root
             className={cn(
               'group/composer relative w-full overflow-visible rounded-2xl',
+              // Every consumer in portal-composer.css already scopes under
+              // `:root[data-shell='portal']`, so the class is harmless outside
+              // portal mode; added unconditionally keeps this a plain string
+              // (no extra branch) while letting its `:has()` rules key by a
+              // class subject, which a DOM insert does not restyle wholesale.
+              'portal-composer-root',
               poppedOut && 'bg-transparent',
               dragging && 'cursor-grabbing select-none touch-none',
               // Native Wayland HUD: setBounds cannot position a top-level
@@ -1646,7 +1652,7 @@ export function ChatBar({
                   // track past the surface — and every `w-full` child (the fade,
                   // the input/controls row) laid out against that phantom width
                   // and got clipped by overflow-hidden, send button first.
-                  'group/composer-surface relative z-4 isolate grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] overflow-hidden rounded-[inherit]',
+                  'composer-surface group/composer-surface relative z-4 isolate grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] overflow-hidden rounded-[inherit]',
                   composerSurfaceRing,
                   COMPOSER_DROP_FADE_CLASS,
                   dragActive && COMPOSER_DROP_ACTIVE_CLASS
