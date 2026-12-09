@@ -33,13 +33,45 @@ function trackWidth(editor: HTMLElement, style: CSSStyleDeclaration): number {
   return editor.clientWidth + scrollbar
 }
 
-/** The editor's single-line width for a string, measured with its own type styles. */
-function unwrappedWidth(editor: HTMLElement, text: string): number {
+let measureContext: CanvasRenderingContext2D | null | undefined
+
+/** A 2D context for text metrics, or null where canvas is unavailable (jsdom, a locked-down webview). */
+function textMeasureContext(): CanvasRenderingContext2D | null {
+  if (measureContext === undefined) {
+    try {
+      measureContext = document.createElement('canvas').getContext('2d')
+    } catch {
+      measureContext = null
+    }
+  }
+
+  return measureContext ?? null
+}
+
+/** The editor's single-line width for a string, measured with its own type styles.
+ *
+ *  Canvas metrics first: they touch no DOM, so they cost no layout. A probe element appended to
+ *  `<body>` forces a synchronous style + layout pass of the whole document on every call, and this
+ *  runs per keystroke while the row is grown: tens of milliseconds a key beside a long transcript.
+ *  The probe stays as the fallback, and for tabs, whose `white-space: pre` stops canvas has no
+ *  notion of. */
+function unwrappedWidth(editor: HTMLElement, text: string, style: CSSStyleDeclaration): number {
   if (!text) {
     return 0
   }
 
-  const style = getComputedStyle(editor)
+  const context = text.includes('\t') ? null : textMeasureContext()
+
+  if (context) {
+    context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`
+
+    if ('letterSpacing' in context) {
+      context.letterSpacing = style.letterSpacing === 'normal' ? '0px' : style.letterSpacing
+    }
+
+    return context.measureText(text).width
+  }
+
   const probe = document.createElement('span')
 
   probe.textContent = text
@@ -134,26 +166,60 @@ export function usePortalComposerGrown(editorRef: RefObject<HTMLDivElement | nul
 
       const latched = singleRowWidthRef.current
 
-      if (latched > 0 && !text.includes('\n') && unwrappedWidth(editor, text) <= latched - COLLAPSE_HYSTERESIS_PX) {
+      if (latched <= 0 || text.includes('\n')) {
+        return
+      }
+
+      // Text that wraps in the grown row, which is at least as wide as the 1-row track, cannot fit
+      // that track on one line: the answer is known without measuring the string. This is the
+      // long-draft case, where measuring would otherwise run on every keystroke.
+      if (
+        lineHeight > 0 &&
+        editor.scrollHeight > wrapThresholdPx(style, lineHeight) &&
+        trackWidth(editor, style) >= latched
+      ) {
+        return
+      }
+
+      if (unwrappedWidth(editor, text, style) <= latched - COLLAPSE_HYSTERESIS_PX) {
         applyGrown(false)
       }
     }
 
     measure()
 
+    // A keystroke reports twice: its `input` event, then the mutation record of the same edit.
+    // The second report has nothing new to measure.
+    let inputText: string | null = null
+
+    const measureInput = () => {
+      inputText = editor.textContent ?? ''
+      measure()
+    }
+
+    const measureMutation = () => {
+      const alreadyMeasured = inputText !== null && inputText === (editor.textContent ?? '')
+
+      inputText = null
+
+      if (!alreadyMeasured) {
+        measure()
+      }
+    }
+
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
     // Programmatic draft writes (a queued edit, a restored draft, clearing) do not always emit an
     // input event; watch the text nodes so the row still collapses.
-    const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measure)
+    const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(measureMutation)
 
     observer?.observe(editor)
     mutations?.observe(editor, { characterData: true, childList: true, subtree: true })
-    editor.addEventListener('input', measure)
+    editor.addEventListener('input', measureInput)
 
     return () => {
       observer?.disconnect()
       mutations?.disconnect()
-      editor.removeEventListener('input', measure)
+      editor.removeEventListener('input', measureInput)
     }
   }, [attachmentCount, editorRef])
 

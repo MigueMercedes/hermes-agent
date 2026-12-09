@@ -34,6 +34,8 @@ function typeInto(editor: HTMLElement, text: string, scrollHeight: number) {
 }
 
 beforeEach(() => {
+  // jsdom has no canvas: the hook falls back to its probe element, which the mocks below size.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
   vi.spyOn(window, 'getComputedStyle').mockImplementation((() => ({
     fontFamily: 'sans-serif',
     fontSize: '14px',
@@ -194,5 +196,74 @@ describe('usePortalComposerGrown', () => {
     act(() => typeInto(editor, 'z'.repeat(30), LINE))
 
     expect(result.current).toBe(true)
+  })
+
+  it('does not probe the document for a draft that still wraps in the grown row', () => {
+    const editor = makeEditor('x'.repeat(40), LINE * 2)
+    const { result } = mount(editor)
+    const append = vi.spyOn(window.document.body, 'appendChild')
+
+    expect(result.current).toBe(true)
+
+    // Every keystroke of a long draft: wrapping in the wider grown row already proves it cannot
+    // fit the 1-row track, so no probe element (a whole-document layout) is needed.
+    act(() => typeInto(editor, 'x'.repeat(80), LINE * 3))
+    act(() => typeInto(editor, 'x'.repeat(81), LINE * 3))
+
+    expect(result.current).toBe(true)
+    expect(append).not.toHaveBeenCalled()
+  })
+
+  it('measures with canvas text metrics, not a probe element, when a 2D context exists', () => {
+    const measureText = vi.fn((text: string) => ({ width: text.length * 10 }))
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      measureText
+    } as unknown as CanvasRenderingContext2D)
+    vi.resetModules()
+
+    return import('./use-portal-composer-grown').then(({ usePortalComposerGrown: fresh }) => {
+      const editor = makeEditor('x'.repeat(40), LINE * 2)
+      const { result } = renderHook(() => fresh({ current: editor }, 0))
+      const append = vi.spyOn(window.document.body, 'appendChild')
+
+      expect(result.current).toBe(true)
+
+      // 25 chars = 250px: stays grown. 10 chars = 100px: collapses. Both without touching the DOM.
+      act(() => typeInto(editor, 'y'.repeat(25), LINE))
+      expect(result.current).toBe(true)
+
+      act(() => typeInto(editor, 'ten chars!', LINE))
+      expect(result.current).toBe(false)
+
+      expect(measureText).toHaveBeenCalledTimes(2)
+      expect(append).not.toHaveBeenCalled()
+    })
+  })
+
+  it('measures one keystroke once, though it reports as an input event and a mutation', async () => {
+    const editor = makeEditor('x'.repeat(40), LINE * 2)
+    const { result } = mount(editor)
+    const styles = vi.mocked(window.getComputedStyle)
+
+    expect(result.current).toBe(true)
+    styles.mockClear()
+
+    await act(async () => {
+      typeInto(editor, 'y'.repeat(25), LINE)
+      await Promise.resolve()
+    })
+
+    expect(styles).toHaveBeenCalledTimes(1)
+
+    // A programmatic write emits no input event: the mutation alone still measures.
+    styles.mockClear()
+    await act(async () => {
+      editor.textContent = 'ten chars!'
+      await Promise.resolve()
+    })
+
+    expect(result.current).toBe(false)
+    expect(styles).toHaveBeenCalledTimes(1)
   })
 })
