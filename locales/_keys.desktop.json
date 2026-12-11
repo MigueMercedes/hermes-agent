@@ -3122,6 +3122,8 @@
     "settings.appearance.chatFontTitle",
     "settings.appearance.chatTextScaleDesc",
     "settings.appearance.chatTextScaleTitle",
+    "settings.appearance.closeSidePanelWithLastTabDesc",
+    "settings.appearance.closeSidePanelWithLastTabTitle",
     "settings.appearance.colorMode",
     "settings.appearance.colorModeDesc",
     "settings.appearance.composerPopoutDesc",

@@ -39,7 +39,9 @@ vi.mock('@/components/pane-shell/tree/store', async () => {
     $hiddenTreePanes: atom(new Set()),
     $layoutTree: atom(null),
     $narrowViewport: atom(false),
-    $paneVisible: () => atom(false)
+    $paneVisible: () => atom(false),
+    // developer-tool-panel.ts subscribes to tab closes at import (close the side panel with its last tab).
+    observeTreeTabClose: () => () => {}
   }
 })
 vi.mock('@/contrib/events', () => ({ onGatewayEvent: vi.fn() }))
