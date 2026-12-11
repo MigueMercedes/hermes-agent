@@ -255,6 +255,15 @@ export const SETTINGS_MANIFEST = {
       ['file browser', 'files', 'file tree', 'explorer', 'right sidebar', 'panel', 'startup'],
       'fileBrowser'
     ),
+    agentPreviewPopOut: {
+      ...appearanceSetting(
+        'window-layout',
+        ['preview', 'browser', 'window', 'pop out', 'popout', 'agent', 'mockup', 'separate'],
+        'agentPreviewPopOut'
+      ),
+      // Only a shell that can open Browser windows has anything to switch.
+      available: () => typeof window !== 'undefined' && typeof window.hermesDesktop?.openBrowserWindow === 'function'
+    },
     composerPopout: appearanceSetting(
       'window-layout',
       ['composer', 'floating', 'drag', 'popout', 'pop out', 'dock', 'lock', 'peel', 'input'],

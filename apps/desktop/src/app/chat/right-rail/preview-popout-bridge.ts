@@ -16,7 +16,7 @@
  */
 
 import type { PreviewActAction, PreviewActResult } from '@/lib/preview-act/act-in-page'
-import { previewTabIdsVisibleTo } from '@/store/preview'
+import { commitBrowserTabLocation, previewTabIdsVisibleTo } from '@/store/preview'
 import type { PreviewOwner } from '@/store/preview-ownership'
 import { isBrowserWindow, windowBrowserTabId } from '@/store/windows'
 
@@ -77,6 +77,10 @@ type BridgeResponse =
  *  gate, so when its signal aborts it tells the pop-out to abort the in-flight op
  *  before queued work (e.g. a password fill) reaches the page. */
 type BridgeCancel = { cancel: true; id: string }
+
+/** Point a popped-out Browser at a new page (an agent's desktop_preview open
+ *  reusing the window). Fire-and-forget: only the pop-out showing `tabId` acts. */
+type BridgeNavigate = { kind: 'navigate'; label?: string; tabId: string; url: string }
 
 let seq = 0
 
@@ -220,6 +224,20 @@ function askPopout<T>(
   })
 }
 
+/** Load `url` in the popped-out Browser window showing `tabId`. False when
+ *  there is no bus to carry it (the caller then keeps the docked path). */
+export function navigatePopoutBrowser(tabId: string, url: string, label?: string): boolean {
+  const bus = getBus()
+
+  if (!bus || !tabId || !url) {
+    return false
+  }
+
+  bus.post({ kind: 'navigate', label, tabId, url } satisfies BridgeNavigate)
+
+  return true
+}
+
 /** Ask the browser pop-out to run drive_preview for `owner` (the requesting
  *  session's stored id). Null when no pop-out showing one of its tabs answers. */
 export function requestPopoutPreviewAct(payload: ActPayload, owner?: PreviewOwner): Promise<PreviewActResult | null> {
@@ -324,6 +342,20 @@ export function installPopoutPreviewResponder(): () => void {
 
     if (cancel.cancel === true && typeof cancel.id === 'string') {
       inFlight.get(cancel.id)?.abort()
+
+      return
+    }
+
+    const navigate = data as Partial<BridgeNavigate>
+
+    if (navigate.kind === 'navigate') {
+      // The webview is built from the tab's target url, so committing the new
+      // location loads it (and persists it for the dock-back on close).
+      const label = typeof navigate.label === 'string' ? navigate.label : undefined
+
+      if (typeof navigate.url === 'string' && navigate.tabId && navigate.tabId === windowBrowserTabId()) {
+        commitBrowserTabLocation(navigate.tabId, navigate.url, label)
+      }
 
       return
     }
