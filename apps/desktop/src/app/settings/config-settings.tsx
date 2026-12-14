@@ -1103,8 +1103,8 @@ function DesktopDeviceSettings() {
   const redesign = usePortalShell()
   const keepAwakeMode = useStore($keepAwakeMode)
   const disableF12 = useStore($disableF12)
-  const alwaysExternalLinks = useStore($alwaysExternalLinks)
   const mediaLinksSystemPlayer = useStore($mediaLinksSystemPlayer)
+  const alwaysExternalLinks = useStore($alwaysExternalLinks)
 
   const keepAwakeOptions = [
     { id: 'off', label: c.keepAwakeOff },
@@ -1140,6 +1140,13 @@ function DesktopDeviceSettings() {
           onChange={setDisableF12}
         />
       )}
+      <ToggleRow
+        checked={mediaLinksSystemPlayer}
+        description={c.mediaLinksSystemPlayerDesc}
+        id={settingElementId(SETTING_IDS.advanced.mediaLinksSystemPlayer)}
+        label={c.mediaLinksSystemPlayerTitle}
+        onChange={setMediaLinksSystemPlayer}
+      />
       {NATIVE_CONTROL_OFFERED.alwaysExternalLinks(redesign) && (
         <ToggleRow
           checked={alwaysExternalLinks}
@@ -1150,13 +1157,6 @@ function DesktopDeviceSettings() {
       )}
       <QuickEntrySettings />
       <OnboardingSettings />
-      <ToggleRow
-        checked={mediaLinksSystemPlayer}
-        description={c.mediaLinksSystemPlayerDesc}
-        id={settingElementId(SETTING_IDS.advanced.mediaLinksSystemPlayer)}
-        label={c.mediaLinksSystemPlayerTitle}
-        onChange={setMediaLinksSystemPlayer}
-      />
     </>
   )
 
