@@ -65,6 +65,8 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'hermes.desktop.toolView.technical',
   // Shell, panes and behaviour.
   'hermes.desktop.alwaysExternalLinks.v1',
+  // Chat links: local video/audio opens in the system player (devbox patch).
+  'hermes.desktop.mediaLinksSystemPlayer',
   'hermes.desktop.capabilities.catalogCardView',
   'hermes.desktop.composerPopout.enabled',
   'hermes.desktop.composerPopout.gesturesEnabled',

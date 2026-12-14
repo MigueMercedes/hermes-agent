@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { useSessionView } from '@/app/chat/session-view'
 import { TranscriptVideo } from '@/components/chat/transcript-video'
@@ -28,6 +28,36 @@ export function useOpenMediaFile(path: string) {
   }
 
   return { open, openFailed }
+}
+
+/** A labelled link to a local video/audio file: a click opens the system
+ *  default app (devbox patch desktop-media-links-system-player). */
+export function SystemMediaLink({ children, path }: { children: ReactNode; path: string }) {
+  const { open, openFailed } = useOpenMediaFile(path)
+
+  return (
+    <span className="wrap-anywhere">
+      <a
+        className="ref wrap-anywhere"
+        href="#"
+        onClick={event => {
+          event.preventDefault()
+
+          // `~/…` is a bare local path: the main process expands it, whereas
+          // `file://~/…` (what mediaExternalUrl builds) names a host called `~`.
+          if (/^~[\\/]/.test(path) && !isRemoteGateway()) {
+            openExternalLink(path)
+          } else {
+            open()
+          }
+        }}
+        title={mediaName(path)}
+      >
+        {children}
+      </a>
+      {openFailed && <OpenMediaFailedNote name={mediaName(path)} />}
+    </span>
+  )
 }
 
 export function OpenMediaFailedNote({ name }: { name: string }) {

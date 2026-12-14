@@ -1282,6 +1282,9 @@ export const en: Translations = {
       keepAwakeOff: 'Off',
       keepAwakeWhileWorking: 'While working',
       keepAwakeAlways: 'Always',
+      mediaLinksSystemPlayerTitle: 'Open video and audio links in the system player',
+      mediaLinksSystemPlayerDesc:
+        'A link to a local video or audio file opens in your default app (for example VLC) instead of the in-app player, which cannot decode H.264. Files delivered inline keep the in-app player.',
       disableF12Title: 'Disable F12 DevTools',
       disableF12Desc: 'Block F12 from opening Developer Tools. Ctrl+Shift+I (or Cmd+Opt+I on Mac) still works.',
       alwaysExternalLinksTitle: 'Always open links in external browser',

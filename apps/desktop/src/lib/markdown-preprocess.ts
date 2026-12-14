@@ -2,12 +2,19 @@ import { normalizeMathDelimiters } from '@assistant-ui/react-streamdown'
 
 import { isLikelyProseFence, sanitizeLanguageTag } from '@/lib/markdown-code'
 import { clampHtmlNestingDepth } from '@/lib/markdown-html-depth'
-import { isLocalFilesystemImageTarget, mediaImageMarkdownHref, mediaKind, mediaMarkdownHref } from '@/lib/media'
+import {
+  isLocalFilesystemImageTarget,
+  mediaImageMarkdownHref,
+  mediaKind,
+  mediaMarkdownHref,
+  mediaOpenMarkdownHref
+} from '@/lib/media'
 import { previewMarkdownHref } from '@/lib/preview-targets'
 import { stripPreviewTargets } from '@/lib/preview-targets'
 import { REASONING_TAGS } from '@/lib/reasoning-blocks'
 import { linkifySessionRefs } from '@/lib/session-refs'
 import { DIRECTIVE_WITH_BODY_RE } from '@/lib/transcript-directives'
+import { mediaLinksSystemPlayerEnabled } from '@/store/media-links-system-player'
 
 // A run of adjacent closed blocks is one match, so the seam check below sees the
 // prose on either side of the whole run rather than the previous block's `>`.
@@ -752,7 +759,17 @@ function routeFileLinksToPreview(text: string): string {
     const groups = args.at(-1) as { label: string; target: string }
     const target = groups.target.replace(/^<|>$/g, '')
 
-    const href = mediaKind(target) === 'file' ? previewMarkdownHref(target) : mediaMarkdownHref(target)
+    const kind = mediaKind(target)
+
+    // Devbox patch: a labelled link to a LOCAL video/audio file opens in the
+    // system player (Electron cannot decode H.264); MEDIA: deliveries and the
+    // other kinds keep their route.
+    const href =
+      (kind === 'video' || kind === 'audio') && isLocalFilesystemImageTarget(target) && mediaLinksSystemPlayerEnabled()
+        ? mediaOpenMarkdownHref(target)
+        : kind === 'file'
+          ? previewMarkdownHref(target)
+          : mediaMarkdownHref(target)
 
     return `[${groups.label}](${href})`
   })

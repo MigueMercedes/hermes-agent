@@ -382,6 +382,15 @@ export const SETTINGS_MANIFEST = {
       keywords: ['quick entry', 'shortcut', 'hotkey', 'keybind', 'chord'],
       available: canUseQuickEntry,
       copy: t => ({ label: t.settings.quickEntry.shortcutTitle, description: t.settings.quickEntry.shortcutDesc })
+    },
+    mediaLinksSystemPlayer: {
+      subpage: 'desktop',
+      keywords: ['video', 'audio', 'link', 'player', 'vlc', 'system', 'mp4', 'webm', 'mp3', 'enlace', 'reproductor'],
+      available: () => true,
+      copy: t => ({
+        label: t.settings.config.mediaLinksSystemPlayerTitle,
+        description: t.settings.config.mediaLinksSystemPlayerDesc
+      })
     }
   },
   keybinds: {

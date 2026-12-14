@@ -4850,6 +4850,8 @@
     "settings.computerUse.screenRecording",
     "settings.config.alwaysExternalLinksDesc",
     "settings.config.alwaysExternalLinksTitle",
+    "settings.config.mediaLinksSystemPlayerDesc",
+    "settings.config.mediaLinksSystemPlayerTitle",
     "settings.config.attachmentSizeDesc",
     "settings.config.attachmentSizeLabel",
     "settings.config.attachmentSizeTitle",

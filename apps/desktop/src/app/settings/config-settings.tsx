@@ -27,6 +27,7 @@ import { recordSettingsSaved } from '@/store/desktop-metrics'
 import { $disableF12, setDisableF12 } from '@/store/disable-f12'
 import { $alwaysExternalLinks, setAlwaysExternalLinks } from '@/store/external-links'
 import { $keepAwakeMode, type KeepAwakeMode, setKeepAwakeMode } from '@/store/keep-awake'
+import { $mediaLinksSystemPlayer, setMediaLinksSystemPlayer } from '@/store/media-links-system-player'
 import { refreshMemoryStatus } from '@/store/memory-status'
 import { notifyError } from '@/store/notifications'
 import { normalizeProfileKey } from '@/store/profile'
@@ -1103,6 +1104,7 @@ function DesktopDeviceSettings() {
   const keepAwakeMode = useStore($keepAwakeMode)
   const disableF12 = useStore($disableF12)
   const alwaysExternalLinks = useStore($alwaysExternalLinks)
+  const mediaLinksSystemPlayer = useStore($mediaLinksSystemPlayer)
 
   const keepAwakeOptions = [
     { id: 'off', label: c.keepAwakeOff },
@@ -1148,6 +1150,13 @@ function DesktopDeviceSettings() {
       )}
       <QuickEntrySettings />
       <OnboardingSettings />
+      <ToggleRow
+        checked={mediaLinksSystemPlayer}
+        description={c.mediaLinksSystemPlayerDesc}
+        id={settingElementId(SETTING_IDS.advanced.mediaLinksSystemPlayer)}
+        label={c.mediaLinksSystemPlayerTitle}
+        onChange={setMediaLinksSystemPlayer}
+      />
     </>
   )
 

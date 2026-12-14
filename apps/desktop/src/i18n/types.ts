@@ -1091,6 +1091,8 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
       keepAwakeOff: string
       keepAwakeWhileWorking: string
       keepAwakeAlways: string
+      mediaLinksSystemPlayerTitle: string
+      mediaLinksSystemPlayerDesc: string
       disableF12Title: string
       disableF12Desc: string
       alwaysExternalLinksTitle: string

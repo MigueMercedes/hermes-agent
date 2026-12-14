@@ -1,5 +1,7 @@
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+
+import { setMediaLinksSystemPlayer } from '@/store/media-links-system-player'
 
 import { MarkdownTextContent } from './markdown-text'
 
@@ -13,7 +15,12 @@ import { MarkdownTextContent } from './markdown-text'
 // authenticated /api/fs bridge. Media-extension paths keep their inline
 // player instead.
 describe('MarkdownLink filesystem hrefs', () => {
-  afterEach(cleanup)
+  // Upstream behaviour: the devbox system-player setting is pinned off here.
+  beforeEach(() => setMediaLinksSystemPlayer(false))
+  afterEach(() => {
+    cleanup()
+    window.localStorage.clear()
+  })
 
   it('routes an absolute file path link through the preview attachment', async () => {
     render(<MarkdownTextContent isRunning={false} text="Wrote it: [report](/home/user/report.md)" />)

@@ -116,6 +116,26 @@ export function mediaMarkdownHref(path: string): string {
   return `#media:${encodeURIComponent(path)}`
 }
 
+// Devbox patch (desktop-media-links-system-player): a labelled link to a local
+// video/audio file that should open in the OS player instead of inline.
+const MEDIA_OPEN_HREF_PREFIX = '#media-open:'
+
+export function mediaOpenMarkdownHref(path: string): string {
+  return `${MEDIA_OPEN_HREF_PREFIX}${encodeURIComponent(path)}`
+}
+
+export function mediaOpenPathFromMarkdownHref(href?: string): string | null {
+  if (!href?.startsWith(MEDIA_OPEN_HREF_PREFIX)) {
+    return null
+  }
+
+  try {
+    return decodeURIComponent(href.slice(MEDIA_OPEN_HREF_PREFIX.length))
+  } catch {
+    return null
+  }
+}
+
 const MEDIA_IMAGE_HREF_PREFIX = '#media-image:'
 const LOCAL_FILESYSTEM_IMAGE_TARGET_RE = /^(?:\/(?!(?:[/\\]|%2f|%5c))|~\/|[a-z]:[\\/])/i
 const REMOTE_UNC_OR_MIXED_PREFIX_RE = /^(?:[\\/]{2}|[\\/](?:%2f|%5c))/i

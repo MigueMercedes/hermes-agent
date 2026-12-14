@@ -25,6 +25,7 @@ import {
   MediaPlaybackAttachment,
   OpenMediaAttachmentLink,
   OpenMediaFailedNote,
+  SystemMediaLink,
   useOpenMediaFile
 } from '@/components/chat/media-attachment'
 import { PreviewAttachment } from '@/components/chat/preview-attachment'
@@ -49,6 +50,7 @@ import {
   mediaImagePathFromMarkdownHref,
   mediaKind,
   mediaName,
+  mediaOpenPathFromMarkdownHref,
   mediaPathFromMarkdownHref,
   validImageDimensions
 } from '@/lib/media'
@@ -245,6 +247,12 @@ function renderInternalMarkdownLink(href: string | undefined, children: ReactNod
 
   if (mediaImagePath) {
     return <MarkdownImage alt={childrenToText(children) || mediaName(mediaImagePath)} src={mediaImagePath} />
+  }
+
+  const openPath = mediaOpenPathFromMarkdownHref(href)
+
+  if (openPath) {
+    return <SystemMediaLink path={openPath}>{children}</SystemMediaLink>
   }
 
   const mediaPath = mediaPathFromMarkdownHref(href)

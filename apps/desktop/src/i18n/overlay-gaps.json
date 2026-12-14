@@ -1335,6 +1335,8 @@
   "settings.computerUse.screenRecording": ["ar","ja","ru"],
   "settings.config.alwaysExternalLinksDesc": ["ar","de","es","fr","ja","zh-hant"],
   "settings.config.alwaysExternalLinksTitle": ["ar","de","es","fr","ja","zh-hant"],
+  "settings.config.mediaLinksSystemPlayerDesc": ["ar","de","fr","ja","ru","zh","zh-hant"],
+  "settings.config.mediaLinksSystemPlayerTitle": ["ar","de","fr","ja","ru","zh","zh-hant"],
   "settings.config.attachmentSizeDesc": ["ar","ja","zh-hant"],
   "settings.config.attachmentSizeLabel": ["ar","ja","zh-hant"],
   "settings.config.attachmentSizeTitle": ["ar","ja","zh-hant"],

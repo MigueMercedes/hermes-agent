@@ -1708,6 +1708,9 @@ export const esOverrides = {
       keepAwakeOff: 'Desactivado',
       keepAwakeWhileWorking: 'Mientras trabaja',
       keepAwakeAlways: 'Siempre',
+      mediaLinksSystemPlayerTitle: 'Abrir los enlaces de vídeo y audio en el reproductor del sistema',
+      mediaLinksSystemPlayerDesc:
+        'Un enlace a un archivo local de vídeo o audio se abre en tu app por defecto (por ejemplo VLC) en vez de en el reproductor de la app, que no decodifica H.264. Los archivos entregados en el chat conservan el reproductor de la app.',
       disableF12Title: 'Desactivar DevTools con F12',
       disableF12Desc:
         'Impide que F12 abra las herramientas para desarrolladores. Ctrl+Shift+I (o Cmd+Opt+I en Mac) sigue funcionando.',
