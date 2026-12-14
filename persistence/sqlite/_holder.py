@@ -233,6 +233,41 @@ def _apply_token_delta(holder: "StoreHolder", session_id: str, kwargs: dict[str,
     _token_delta_applier(holder, session_id, kwargs)
 
 
+# Case variants of a prefix's leading letters that become key ranges: 2**4 = 16 index seeks at most.
+_META_PREFIX_RANGE_LETTERS = 4
+
+
+def _next_text(text: str) -> Optional[str]:
+    """The least string greater than every string starting with *text* in BINARY (UTF-8 byte) order, or None
+    when there is none. Code-point order equals UTF-8 byte order; the surrogate block cannot be bound, so it is
+    stepped over."""
+    while text and text[-1] == "\U0010ffff":
+        text = text[:-1]
+    if not text:
+        return None
+    nxt = ord(text[-1]) + 1
+    return text[:-1] + chr(0xE000 if 0xD800 <= nxt <= 0xDFFF else nxt)
+
+
+def _meta_prefix_ranges(prefix: str) -> list[tuple[str, Optional[str]]]:
+    """Disjoint ``[lo, hi)`` key ranges (``hi`` None = unbounded) whose union holds every key the
+    case-insensitive literal LIKE of *prefix* matches. The longest head of *prefix* with at most
+    ``_META_PREFIX_RANGE_LETTERS`` ASCII letters is expanded to each case variant (SQLite's LIKE folds ASCII
+    only); the rest of the prefix is left to the LIKE filter. Variants have one length and differ, so no
+    range contains another's."""
+    head, letters = "", 0
+    for ch in prefix:
+        letter = ch.isascii() and ch.isalpha()
+        if letter and letters == _META_PREFIX_RANGE_LETTERS:
+            break
+        head, letters = head + ch, letters + letter
+    variants = [""]
+    for ch in head:
+        options = (ch.upper(), ch.lower()) if ch.isascii() and ch.isalpha() else (ch,)
+        variants = [v + option for v in variants for option in options]
+    return [(v, _next_text(v)) for v in variants]
+
+
 class ReadHolder(Protocol):
     """Read-only holder surface shared by ``StoreHolder`` and single-connection receipt views."""
 
@@ -1578,10 +1613,21 @@ class StoreHolder:
         ``prefix`` (LIKE wildcards escaped) — e.g. ``loop:<session_id>`` rows."""
         if not prefix:
             return []
-        rows = self._read_all(
-            "SELECT key, value FROM state_meta WHERE key LIKE ? ESCAPE '\\'", (_escape_like(prefix) + "%",),
-        )
-        return [(row[0], row[1]) for row in rows]
+        # A bare LIKE cannot use the BINARY primary-key index, so it scanned the whole table (tens of MB on a
+        # store with large receipt/result rows) on every 5 s loop/heartbeat poll. Each case variant of the
+        # prefix's leading letters is a primary-key range; the LIKE stays as the exact filter (same rows,
+        # ASCII case folding included) and rowid order keeps the table-scan order the contract promises.
+        like = _escape_like(prefix) + "%"
+        if "\x00" in prefix:  # LIKE stops at NUL, so no range describes its rows: keep the scan
+            rows = self._read_all("SELECT key, value FROM state_meta WHERE key LIKE ? ESCAPE '\\'", (like,))
+            return [(row[0], row[1]) for row in rows]
+        ranges = _meta_prefix_ranges(prefix)
+        sql = " UNION ALL ".join(
+            "SELECT rowid, key, value FROM state_meta WHERE key >= ?" + (" AND key < ?" if hi is not None else "")
+            + " AND key LIKE ? ESCAPE '\\'" for _lo, hi in ranges)
+        params = [p for lo, hi in ranges for p in ((lo, hi, like) if hi is not None else (lo, like))]
+        rows = sorted(self._read_all(sql, params), key=lambda row: row[0])
+        return [(row[1], row[2]) for row in rows]
 
     def queue_token_counts(self, session_id: str, **kwargs) -> None:
         """Enqueue a token/cost delta for the background writer (same kwargs as
