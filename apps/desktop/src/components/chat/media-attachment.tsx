@@ -6,6 +6,7 @@ import { TranscriptVideo } from '@/components/chat/transcript-video'
 import { useMediaPlaybackSrc } from '@/hooks/use-media-playback-src'
 import { openExternalLink } from '@/lib/external-link'
 import { downloadGatewayMediaFile, isRemoteGateway, mediaExternalUrl, mediaName } from '@/lib/media'
+import { systemPlayerOpenTarget } from '@/lib/media-system-player'
 
 /** Open a transcript file the way the OS would: locally through the system
  *  handler, on a remote gateway by downloading it over the authenticated API. */
@@ -43,10 +44,13 @@ export function SystemMediaLink({ children, path }: { children: ReactNode; path:
         onClick={event => {
           event.preventDefault()
 
-          // `~/…` is a bare local path: the main process expands it, whereas
-          // `file://~/…` (what mediaExternalUrl builds) names a host called `~`.
-          if (/^~[\\/]/.test(path) && !isRemoteGateway()) {
-            openExternalLink(path)
+          // Local mode hands main the NATIVE path: main opens a bare path with
+          // shell.openPath (the system player), while a `file://` URL goes to
+          // its reveal-in-file-manager route. Remote mode downloads instead.
+          const target = isRemoteGateway() ? null : systemPlayerOpenTarget(path)
+
+          if (target) {
+            openExternalLink(target)
           } else {
             open()
           }

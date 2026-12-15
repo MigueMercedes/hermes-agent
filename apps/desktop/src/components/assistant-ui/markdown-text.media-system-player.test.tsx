@@ -28,10 +28,12 @@ describe('MarkdownLink local media → system player', () => {
     Object.defineProperty(window, 'hermesDesktop', { configurable: true, value: originalDesktop })
   })
 
+  // The NATIVE path, never a `file://` URL: main routes `file:` URLs to
+  // openFile (reveal in the file manager), native paths to shell.openPath.
   it.each([
-    ['file:///tmp/standup/x.mp4', 'file:///tmp/standup/x.mp4'],
-    ['/tmp/demo.webm', 'file:///tmp/demo.webm'],
-    ['file:///tmp/voice%20note.mp3', 'file:///tmp/voice%20note.mp3']
+    ['file:///tmp/standup/x.mp4', '/tmp/standup/x.mp4'],
+    ['/tmp/demo.webm', '/tmp/demo.webm'],
+    ['file:///tmp/voice%20note.mp3', '/tmp/voice note.mp3']
   ])('opens %s with the system app on click, no player', async (href, expected) => {
     const { container } = render(<MarkdownTextContent isRunning={false} text={`Notes: [the clip](${href})`} />)
 
