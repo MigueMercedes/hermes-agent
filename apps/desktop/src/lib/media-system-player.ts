@@ -1,5 +1,10 @@
 import { fileUrlToNativePath } from '@hermes/shared'
 
+// Re-exported so markdown-preprocess.ts imports the toggle from `@/lib/…`:
+// a `@/store/…` import line there would sit inside voice-spoken-reply.patch's
+// hunk context and push that patch to a 3-way apply.
+export { mediaLinksSystemPlayerEnabled } from '@/store/media-links-system-player'
+
 // Devbox patch (desktop-media-links-system-player): what a click on a labelled
 // link to a LOCAL video/audio file hands to `openExternal` in local mode.
 //
@@ -9,8 +14,8 @@ import { fileUrlToNativePath } from '@hermes/shared'
 // Null when the link names no native path (encoded separator, other scheme):
 // the caller then keeps the upstream open route.
 //
-// Pure (no store, no window) so the main-process test can feed its result to
-// openExternalUrl and prove where it lands.
+// Pure (no window, no store read) so the main-process test can feed its result
+// to openExternalUrl and prove where it lands.
 const NATIVE_PATH_RE = /^(?:\/|~[\\/]|[a-z]:[\\/]|\\\\)/i
 
 export function systemPlayerOpenTarget(path: string): null | string {

@@ -1101,9 +1101,9 @@ function DesktopDeviceSettings() {
   const { t } = useI18n()
   const c = t.settings.config
   const redesign = usePortalShell()
+  const mediaLinksSystemPlayer = useStore($mediaLinksSystemPlayer)
   const keepAwakeMode = useStore($keepAwakeMode)
   const disableF12 = useStore($disableF12)
-  const mediaLinksSystemPlayer = useStore($mediaLinksSystemPlayer)
   const alwaysExternalLinks = useStore($alwaysExternalLinks)
 
   const keepAwakeOptions = [

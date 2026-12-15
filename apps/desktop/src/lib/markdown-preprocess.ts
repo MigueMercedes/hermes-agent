@@ -9,12 +9,12 @@ import {
   mediaMarkdownHref,
   mediaOpenMarkdownHref
 } from '@/lib/media'
+import { mediaLinksSystemPlayerEnabled } from '@/lib/media-system-player'
 import { previewMarkdownHref } from '@/lib/preview-targets'
 import { stripPreviewTargets } from '@/lib/preview-targets'
 import { REASONING_TAGS } from '@/lib/reasoning-blocks'
 import { linkifySessionRefs } from '@/lib/session-refs'
 import { DIRECTIVE_WITH_BODY_RE } from '@/lib/transcript-directives'
-import { mediaLinksSystemPlayerEnabled } from '@/store/media-links-system-player'
 
 // A run of adjacent closed blocks is one match, so the seam check below sees the
 // prose on either side of the whole run rather than the previous block's `>`.
