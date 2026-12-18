@@ -108,6 +108,9 @@ def _cmd_status(args) -> int:
     if locked := skill_usage.locked_skill_names():
         print(f"\nlocked ({len(locked)}): {', '.join(locked)}  "
               f"(the agent cannot change these; `hermes curator unlock <skill>` lifts it)")
+        from tools import skill_lock
+        for top, names in skill_lock.git_blocked_dirs().items():
+            print(f"git blocked in: {top}  (via {', '.join(names)})  -> use a worktree outside the tree")
     rows = skill_usage.curated_report()
     if not rows:
         print("\nno curator-managed skills")

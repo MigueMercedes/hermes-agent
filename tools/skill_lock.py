@@ -360,8 +360,27 @@ def _check_git(verb: str, args: list[str], scope: _Scope) -> str | None:
         elif flag in ("-c", "--git-dir", "--work-tree") and rest:
             rest.pop(0)
     if rest and rest[0] in _GIT_MUTATIONS:
-        return _hit(where, scope.locked, scope.record, ancestor="any")
+        reason = _hit(where, scope.locked, scope.record, ancestor="any")
+        return reason and (f"{reason} git {rest[0]} is refused in {where} because it contains a locked skill: "
+                           "create a worktree OUTSIDE this tree (`git -C <repo> worktree add -b <branch> "
+                           "<repo>-wt-<topic> origin/main`), work and commit there, open a PR. Reading "
+                           "(git log/diff/show/status) is still allowed.")
     return None
+
+
+def git_blocked_dirs() -> dict[str, list[str]]:
+    """Git work trees that contain a locked skill (so mutating git verbs are refused there): {toplevel: [skill, ...]}."""
+    import subprocess
+    out: dict[str, list[str]] = {}
+    for name, root in _guard_state()[0]:
+        try:
+            top = subprocess.run(["git", "-C", root, "rev-parse", "--show-toplevel"], capture_output=True,
+                                 text=True, timeout=5, check=False).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if top:
+            out.setdefault(top, []).append(name)
+    return out
 
 
 def _check_extract(verb: str, args: list[str], scope: _Scope) -> str | None:
