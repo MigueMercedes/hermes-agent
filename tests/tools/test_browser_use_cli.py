@@ -592,6 +592,54 @@ class TestOwnTabPreamble:
 
         assert not victim.exists()
 
+    @staticmethod
+    def _run_preamble(tmp_path, monkeypatch, daemon_src, current):
+        """Run the preamble against a fake browser_harness whose daemon.py holds ``daemon_src``."""
+        pkg = tmp_path / "fakebh" / "browser_harness"
+        pkg.mkdir(parents=True)
+        (pkg / "__init__.py").write_text("")
+        (pkg / "daemon.py").write_text(daemon_src)
+        monkeypatch.syspath_prepend(str(tmp_path / "fakebh"))
+        for m in [m for m in sys.modules if m == "browser_harness" or m.startswith("browser_harness.")]:
+            monkeypatch.delitem(sys.modules, m)
+        monkeypatch.setenv("BU_NAME", "r7k2")
+        monkeypatch.setattr("tempfile.gettempdir", lambda: str(tmp_path))
+        calls = []
+
+        def cdp(method, **kw):
+            calls.append(method)
+            return {"targetId": "NEW"}
+
+        exec(bu_cli._OWN_TAB_PREAMBLE, {"cdp": cdp, "switch_tab": lambda tid: calls.append(f"switch:{tid}"),
+                                        "current_tab": lambda: current})
+        marker = tmp_path / f"hermes-bu-owntab-{os.getuid()}-r7k2-0"
+        return calls, marker.read_text()
+
+    @pytest.mark.platforms("posix")
+    def test_adopts_the_dedicated_tab_of_a_named_daemon(self, tmp_path, monkeypatch):
+        """A harness that gives each named daemon its own blank tab: no second tab (it was left ownerless)."""
+        calls, recorded = self._run_preamble(
+            tmp_path, monkeypatch, 'log("named daemon x: created dedicated tab (T)")\n',
+            {"targetId": "DEDICATED", "url": "about:blank"})
+        assert "Target.createTarget" not in calls
+        assert recorded == "DEDICATED"
+
+    @pytest.mark.platforms("posix")
+    def test_creates_its_own_tab_when_the_harness_does_not_dedicate_one(self, tmp_path, monkeypatch):
+        """An older harness attaches named daemons to the first shared page: keep pinning to a fresh tab."""
+        calls, recorded = self._run_preamble(
+            tmp_path, monkeypatch, "# attaches to the first page\n", {"targetId": "SHARED", "url": "about:blank"})
+        assert calls == ["Target.createTarget", "switch:NEW"]
+        assert recorded == "NEW"
+
+    @pytest.mark.platforms("posix")
+    def test_creates_its_own_tab_when_the_current_one_is_not_blank(self, tmp_path, monkeypatch):
+        calls, recorded = self._run_preamble(
+            tmp_path, monkeypatch, 'log("created dedicated tab")\n',
+            {"targetId": "USED", "url": "https://example.com/"})
+        assert calls == ["Target.createTarget", "switch:NEW"]
+        assert recorded == "NEW"
+
 
 class TestProviderPickerIntegration:
     """The `hermes tools` Browser Automation picker rows."""

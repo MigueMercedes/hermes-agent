@@ -84,17 +84,39 @@ def _hermes_ensure_own_tab():
     )
     if _os.path.exists(_marker):
         return
+    _tid = None
     try:
-        # Force a fresh target: new_tab() would REUSE a blank current tab,
-        # which is exactly the tab a sibling daemon may also hold.
-        _tid = cdp("Target.createTarget", url="about:blank").get("targetId")
-        if _tid:
-            switch_tab(_tid)
+        # A harness whose named daemons open a dedicated tab of their own at startup
+        # (daemon.attach_first_page: "created dedicated tab") is already pinned: adopt
+        # that blank tab. Creating a second one here left the dedicated about:blank
+        # behind, ownerless, after every session.
+        try:
+            import importlib.util as _iu
+            _sp = _iu.find_spec("browser_harness.daemon")
+            with open(_sp.origin, encoding="utf-8") as _f:
+                _dedicated = "created dedicated tab" in _f.read()
+        except Exception:
+            _dedicated = False
+        _cur = current_tab() if _dedicated else {}
+        _curl = _cur.get("url") or ""
+        if _cur.get("targetId") and (_curl == "about:blank" or _curl.startswith("about:blank#")):
+            _tid = _cur["targetId"]
+        else:
+            # Force a fresh target: new_tab() would REUSE a blank current tab,
+            # which is exactly the tab a sibling daemon may also hold.
+            _tid = cdp("Target.createTarget", url="about:blank").get("targetId")
+            if _tid:
+                switch_tab(_tid)
     except Exception:
         pass  # best-effort: worst case is pre-fix behavior
     try:
         # Shared temp root + predictable name: never truncate through a planted symlink.
-        _os.close(_os.open(_marker, _os.O_WRONLY | _os.O_CREAT | getattr(_os, "O_NOFOLLOW", 0), 0o600))
+        # The marker records the tab this session CREATED: `browser-task close` closes only that one.
+        _fd = _os.open(_marker, _os.O_WRONLY | _os.O_CREAT | _os.O_EXCL | getattr(_os, "O_NOFOLLOW", 0), 0o600)
+        try:
+            _os.write(_fd, (_tid or "").encode())
+        finally:
+            _os.close(_fd)
     except OSError:
         pass
 _hermes_ensure_own_tab()
