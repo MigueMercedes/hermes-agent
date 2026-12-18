@@ -504,18 +504,24 @@
   padding-block: 1.5rem var(--portal-page-end-space);
 }
 
+/* Every subject carries a class: a `:has()` left of a bare `section`/`aside`/`main`/`div` restyles
+   every such element in the document on each DOM insert (a class inside `:where()` does not help:
+   Blink still keys the invalidation by the tag). `.page-scroll-passthrough` sits on every element
+   the bare tags reached here (MasterDetail's columns and their div children, the docked pane, every
+   section Messaging renders inside a master-detail). The :is() goes from (0,1,2) to (0,2,2); no
+   other unlayered rule sets these properties on those elements. */
 :root[data-shell='portal']
   .page-redesigned
   .page-scroll
   > .page-search-body:has(.master-detail)
   :is(
-    section,
+    section.page-scroll-passthrough,
     .page-search-body,
     .master-detail,
-    .master-detail aside,
-    .master-detail aside > div,
-    .master-detail main,
-    .master-detail main > div
+    .master-detail aside.page-scroll-passthrough,
+    .master-detail aside > div.page-scroll-passthrough,
+    .master-detail main.page-scroll-passthrough,
+    .master-detail main > div.page-scroll-passthrough
   ) {
   height: auto;
   overflow: visible;

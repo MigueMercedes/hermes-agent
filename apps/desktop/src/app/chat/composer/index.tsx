@@ -1621,7 +1621,8 @@ export function ChatBar({
             them out here is what makes that impossible rather than excluded. */}
         <div
           className={cn(
-            'group/composer-dock z-30 flex flex-col',
+            // `composer-dock`: class subject for stage.css's landing `:has()` rules (cheap invalidation).
+            'composer-dock group/composer-dock z-30 flex flex-col',
             poppedOut ? 'fixed max-w-[calc(100vw-1.5rem)]' : 'absolute bottom-0 left-1/2 max-w-full -translate-x-1/2'
           )}
           data-compact-composer={compactSheet.enabled && !surfaceMode.portal ? '' : undefined}
@@ -1681,6 +1682,9 @@ export function ChatBar({
           <ComposerPrimitive.Root
             className={cn(
               'group/composer relative w-full overflow-visible rounded-2xl',
+              // Mirrors `data-portal-composer` as a class: portal-composer.css keys its `:has()` rules
+              // by class subjects, which a DOM insert does not restyle wholesale.
+              surfaceMode.portal && 'portal-composer-root',
               poppedOut && 'bg-transparent',
               dragging && 'cursor-grabbing select-none touch-none',
               // Native Wayland HUD: setBounds cannot position a top-level
@@ -1778,7 +1782,7 @@ export function ChatBar({
                   // track past the surface — and every `w-full` child (the fade,
                   // the input/controls row) laid out against that phantom width
                   // and got clipped by overflow-hidden, send button first.
-                  'group/composer-surface relative z-4 isolate grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] overflow-hidden rounded-[inherit]',
+                  'composer-surface group/composer-surface relative z-4 isolate grid grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] overflow-hidden rounded-[inherit]',
                   composerSurfaceRing,
                   COMPOSER_DROP_FADE_CLASS,
                   dragActive && COMPOSER_DROP_ACTIVE_CLASS

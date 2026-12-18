@@ -1153,7 +1153,9 @@ export function TreeGroup({
                           {/* An idle chat's lead renders nothing; `empty:` drops
                               the spacing wrapper so its margins don't widen the
                               tab or clip the label sooner. */}
-                          <span className="ml-2 -mr-1 flex shrink-0 items-center empty:hidden">{chrome.tabLead()}</span>
+                          <span className="pane-tab-lead ml-2 -mr-1 flex shrink-0 items-center empty:hidden">
+                            {chrome.tabLead()}
+                          </span>
                         </TabKeyHint>
                       ) : null}
                       <PaneTabLabel>{tabLabel(paneId)}</PaneTabLabel>

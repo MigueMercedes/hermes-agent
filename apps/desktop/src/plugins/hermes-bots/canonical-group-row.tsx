@@ -70,7 +70,10 @@ export function CanonicalGroupRow({ active, onOpen, room }: CanonicalGroupRowPro
               <span className="flex items-baseline justify-between gap-2">
                 <span className="min-w-0 flex-1 truncate text-[0.8125rem]">{room.name}</span>
                 {state || room.updatedAt ? (
-                  <span className="inline-flex shrink-0 items-center gap-1.5" data-slot="canonical-group-meta">
+                  <span
+                    className="canonical-group-meta inline-flex shrink-0 items-center gap-1.5"
+                    data-slot="canonical-group-meta"
+                  >
                     {state ? (
                       <span className="inline-flex shrink-0 items-center self-center text-[0.6875rem]" data-room-state={state}>
                         {state === 'working' ? (

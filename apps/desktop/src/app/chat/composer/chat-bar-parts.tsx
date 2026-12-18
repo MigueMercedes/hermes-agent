@@ -74,7 +74,10 @@ export function ComposerPopoutChrome({
       {popoutAllowed && (
         <div
           aria-hidden
-          className={cn('pointer-events-auto absolute inset-0', dragging ? 'cursor-grabbing' : 'cursor-grab')}
+          className={cn(
+            'composer-drag-region pointer-events-auto absolute inset-0',
+            dragging ? 'cursor-grabbing' : 'cursor-grab'
+          )}
           data-dragging={dragging ? '' : undefined}
           data-slot="composer-drag-region"
           onDoubleClick={onToggle}

@@ -469,6 +469,7 @@ export function PageTabs({ label, onChange, tabs, value, variant = 'underline' }
             <button
               aria-label={countLabel}
               aria-selected={selected}
+              className="portal-page-tab"
               data-tab-id={tab.id}
               data-tour={`tab-${tab.id}`}
               key={tab.id}

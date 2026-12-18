@@ -283,10 +283,12 @@
   font-weight: var(--portal-weight-medium);
 }
 
-/* When JS measures the sliding indicator, it owns the selected underline so the bar glides 150ms. */
+/* When JS measures the sliding indicator, it owns the selected underline so the bar glides 150ms.
+   The subject is class-keyed (a `:has()` left of a bare attribute restyles every `[aria-selected]`
+   element on each DOM insert); one class more, and no later rule sets a tab's bottom border. */
 :where(:root[data-shell='portal'])
   .portal-page-tabs-list:has(> .portal-page-tabs-indicator)
-  > [aria-selected='true'] {
+  > .portal-page-tab[aria-selected='true'] {
   border-bottom-color: transparent;
 }
 

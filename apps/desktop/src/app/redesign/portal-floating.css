@@ -525,9 +525,11 @@
   overflow-x: hidden;
 }
 
+/* Rows keyed by their slot classes (same specificity as the slot attributes): a `:has()` left of an
+   attribute subject restyles every `[data-slot]` element on each DOM insert. */
 :root[data-shell='portal']
   [data-slot='dropdown-menu-content']:has([data-slot='model-picker-filter-bar'])
-  :is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-sub-trigger']):not([data-model-picker-heading]) {
+  :is(.dropdown-menu-item, .dropdown-menu-sub-trigger):not([data-model-picker-heading]) {
   min-height: calc(2.25rem - 2 * var(--portal-row-trim, 0px));
   color: var(--portal-raw-ink-90);
   font-family: var(--portal-font-body);
@@ -539,7 +541,7 @@
 @media (pointer: coarse) {
   :root[data-shell='portal']
     [data-slot='dropdown-menu-content']:has([data-slot='model-picker-filter-bar'])
-    :is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-sub-trigger']):not([data-model-picker-heading]) {
+    :is(.dropdown-menu-item, .dropdown-menu-sub-trigger):not([data-model-picker-heading]) {
     min-height: var(--portal-touch-target);
   }
 }

@@ -272,7 +272,7 @@ export function SimplifiedNewSession({
     >
       <IconMessage aria-hidden className="portal-new-session-icon" />
       <span className="portal-new-session-label">{t.sidebar.nav['new-session']}</span>
-      {shortcut && <KbdCombo aria-hidden className="portal-kbd" combo={shortcut} data-slot="new-session-shortcut" />}
+      {shortcut && <KbdCombo aria-hidden className="portal-kbd new-session-shortcut" combo={shortcut} data-slot="new-session-shortcut" />}
     </Button>
   )
 

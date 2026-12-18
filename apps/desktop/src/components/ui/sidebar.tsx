@@ -479,7 +479,9 @@ function SidebarMenuButton({
 
   const button = (
     <Comp
-      className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
+      // `sidebar-menu-button` mirrors `data-sidebar="menu-button"` as a class: styles.css keys its
+      // `:has()` rule on it, which a DOM insert does not restyle wholesale.
+      className={cn('sidebar-menu-button', sidebarMenuButtonVariants({ variant, size }), className)}
       data-active={isActive}
       data-sidebar="menu-button"
       data-size={size}

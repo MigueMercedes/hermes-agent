@@ -34,7 +34,11 @@ export function WebAppNudge() {
   }
 
   return (
-    <aside aria-label={copy.title} className="discovery-welcome-card discovery-web-app" data-slot="web-app-nudge">
+    <aside
+      aria-label={copy.title}
+      className="discovery-welcome-card discovery-web-app discovery-welcome-recede"
+      data-slot="web-app-nudge"
+    >
       <div className="discovery-web-app-lead">
         <Codicon aria-hidden className="discovery-web-app-glyph" name="globe" />
         <div className="discovery-web-app-text">

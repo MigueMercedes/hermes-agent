@@ -96,7 +96,7 @@ export function LayoutTreeCover({ children }: { children: ReactNode }) {
   const covered = usePortalShell() && isOverlayView(appViewForPath(pathname))
 
   return (
-    <CoveredRegion className="flex min-h-0 min-w-0 flex-1" covered={covered} slot="layout-cover">
+    <CoveredRegion className="layout-cover flex min-h-0 min-w-0 flex-1" covered={covered} slot="layout-cover">
       {children}
     </CoveredRegion>
   )

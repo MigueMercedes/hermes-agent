@@ -194,12 +194,25 @@ function RunRow({ job, onOpenSession, run }: RunRowProps) {
       ? plainRunError(outputRunStatus(run)?.reason ?? run.preview ?? '', copy, agentLabel(job.profile ?? ''))
       : ''
 
+  // `routines-runs-cell` / `routines-runs-action-item` are the class subjects routines.css's `:has()`
+  // rules key on (a bare `td` or `*` subject would restyle document-wide on every DOM insert).
   const action = opens ? (
-    <Button onClick={() => onOpenSession && openCronRun(run, onOpenSession)} size="sm" variant="secondary">
+    <Button
+      className="routines-runs-action-item"
+      onClick={() => onOpenSession && openCronRun(run, onOpenSession)}
+      size="sm"
+      variant="secondary"
+    >
       {failed ? copy.actions.viewError : copy.actions.view}
     </Button>
   ) : reason ? (
-    <Button aria-expanded={showError} onClick={() => setShowError(!showError)} size="sm" variant="secondary">
+    <Button
+      aria-expanded={showError}
+      className="routines-runs-action-item"
+      onClick={() => setShowError(!showError)}
+      size="sm"
+      variant="secondary"
+    >
       {copy.actions.viewError}
     </Button>
   ) : null
@@ -207,16 +220,18 @@ function RunRow({ job, onOpenSession, run }: RunRowProps) {
   return (
     <>
       <tr className="routines-runs-row">
-        <td>{when}</td>
-        <td className="routines-runs-muted">{seconds === null ? '—' : formatDuration(seconds, locale)}</td>
-        <td>
+        <td className="routines-runs-cell">{when}</td>
+        <td className="routines-runs-cell routines-runs-muted">
+          {seconds === null ? '—' : formatDuration(seconds, locale)}
+        </td>
+        <td className="routines-runs-cell">
           {chip ? (
             <StatusLabel tone={RUN_LABEL_TONE[RUN_TONE[chip]]}>{copy.runChips[chip]}</StatusLabel>
           ) : (
             <span className="routines-runs-muted">—</span>
           )}
         </td>
-        <td className="routines-runs-action">{action}</td>
+        <td className="routines-runs-cell routines-runs-action">{action}</td>
       </tr>
       {showError && reason && (
         <tr className="routines-runs-reason">

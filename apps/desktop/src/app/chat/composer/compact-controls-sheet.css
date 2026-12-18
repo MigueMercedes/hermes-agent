@@ -41,7 +41,7 @@
     [data-redesigned-composer][data-compact-composer]
     > :where(.status-drawer:not(:has([data-slot='composer-status-stack'])))
     ~ :where([data-slot='composer-root'])
-    [data-slot='status-drawer-toggle'] {
+    .status-drawer-toggle {
     display: none;
   }
 }
@@ -59,7 +59,7 @@
   [data-redesigned-composer][data-compact-composer]
   > :where(.status-drawer:not(:has([data-slot='composer-status-stack'])))
   ~ :where([data-slot='composer-root'])
-  [data-slot='status-drawer-toggle'] {
+  .status-drawer-toggle {
   display: none;
 }
 

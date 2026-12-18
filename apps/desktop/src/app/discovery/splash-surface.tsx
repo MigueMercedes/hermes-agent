@@ -147,8 +147,10 @@ export function SplashSurface<Id extends string>({
       tabIndex={-1}
     >
       <div className="discovery-welcome">
-        <p className="discovery-welcome-eyebrow">{eyebrow}</p>
-        <div className="discovery-welcome-heading">
+        {/* `discovery-welcome-recede`: every child of the welcome but the places list steps back
+            while a place is lit (discovery.css). */}
+        <p className="discovery-welcome-eyebrow discovery-welcome-recede">{eyebrow}</p>
+        <div className="discovery-welcome-heading discovery-welcome-recede">
           <h1 className="discovery-welcome-title" id={`${id}-title`}>
             {title}
           </h1>
@@ -165,7 +167,7 @@ export function SplashSurface<Id extends string>({
             const isActive = row.id === active?.id
 
             return (
-              <li data-active={isActive || undefined} key={row.id}>
+              <li className="discovery-welcome-places-row" data-active={isActive || undefined} key={row.id}>
                 <button
                   aria-label={`${row.name}: ${row.line}`}
                   className="discovery-welcome-place"
@@ -195,8 +197,8 @@ export function SplashSurface<Id extends string>({
             )
           })}
         </ul>
-        <div className="discovery-welcome-actions">{actions}</div>
-        <p className="discovery-welcome-footnote">{footnote}</p>
+        <div className="discovery-welcome-actions discovery-welcome-recede">{actions}</div>
+        <p className="discovery-welcome-footnote discovery-welcome-recede">{footnote}</p>
       </div>
       {active?.spot && (
         <NavSpotlight
