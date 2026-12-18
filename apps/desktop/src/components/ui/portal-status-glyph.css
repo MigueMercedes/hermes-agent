@@ -15,14 +15,25 @@
   color: var(--portal-text-brand);
 }
 
+/* The spinner/orbit art fills its HTML box; the box is what rotates (see portal-status-glyph.tsx). */
+.portal-indicator-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* 12 discrete steps, not linear: a linear turn changes the window on every display frame, so the
+   desktop compositor redraws it at the monitor rate (144-180 Hz) for as long as any chat works,
+   even with the rotation on the GPU. Stepped, the glyph produces ~10 frames/s (spin) and ~5 (orbit).
+   Deliberately coarser than upstream's 24/s tokens (--portal-ease-indicator-spin/orbit). */
 .portal-indicator-spin {
   transform-origin: 50% 50%;
-  animation: portal-indicator-spin var(--portal-motion-spin) var(--portal-ease-indicator-spin) infinite;
+  animation: portal-indicator-spin var(--portal-motion-spin) steps(12) infinite;
 }
 
 .portal-indicator-orbit {
   transform-origin: 50% 50%;
-  animation: portal-indicator-spin var(--portal-motion-orbit) var(--portal-ease-indicator-orbit) infinite;
+  animation: portal-indicator-spin var(--portal-motion-orbit) steps(12) infinite;
 }
 
 .portal-indicator-done {

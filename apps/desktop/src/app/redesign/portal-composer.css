@@ -1518,7 +1518,9 @@
   height: calc(3px + var(--wave-level, 0) * 25px);
   border-radius: var(--portal-radius-chip);
   background: var(--portal-raw-ink-60);
-  transition: height var(--portal-motion-dictation-bar) var(--portal-ease);
+  /* No height transition: every bar changes on each 120 ms waveform step, and a 260 ms height
+     ease kept all 76 bars mid-transition forever, i.e. a layout + paint on every display frame
+     (renderer ~100 % CPU while dictating on a 180 Hz monitor). The bars now repaint once per step. */
 }
 
 :root[data-shell='portal'] [data-portal-composer] .portal-dictation-wave-bar[data-hot] {
@@ -1557,7 +1559,8 @@
   height: calc(2px + var(--wave-level, 0) * 14px);
   border-radius: var(--portal-radius-round);
   background: var(--portal-raw-ink-60);
-  transition: height var(--portal-motion-dictation-bar) var(--portal-ease);
+  /* No height transition (same reason as .portal-dictation-wave-bar): the bars step at 12 fps, so a
+     260 ms ease kept them mid-transition, a layout + paint on every display frame while dictating. */
 }
 
 :root[data-shell='portal'] [data-portal-composer] .portal-mic-wave-bar[data-hot] {

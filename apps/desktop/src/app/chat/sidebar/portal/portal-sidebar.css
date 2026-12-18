@@ -1148,8 +1148,9 @@ button.portal-section-title:hover {
   height: var(--portal-sidebar-dot);
 }
 
-.portal-row-mark > span:not(.portal-indicator-dot),
-.portal-row-mark > span:not(.portal-indicator-dot) > span {
+/* The live status glyph is a span too (it holds the spinning SVG) and keeps its own size. */
+.portal-row-mark > span:not(.portal-indicator-dot, .portal-indicator-glyph),
+.portal-row-mark > span:not(.portal-indicator-dot, .portal-indicator-glyph) > span {
   display: block;
   width: 100%;
   height: 100%;

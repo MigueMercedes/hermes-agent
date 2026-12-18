@@ -23,41 +23,47 @@ export function PortalStatusGlyph({ state, className }: { state: PortalGlyphStat
   const spinDelay = useMemo(() => phaseDelay(SPIN_PERIOD_MS), [])
   const orbitDelay = useMemo(() => phaseDelay(ORBIT_PERIOD_MS), [])
 
+  // The spinning glyphs rotate an HTML box that holds the SVG, never the <svg> itself: Blink cannot
+  // composite a transform animation on an SVG element (compositeFailed), so a spinning <svg> costs a
+  // main-thread style + paint on every display frame (180 Hz on a fast monitor) for as long as any
+  // chat is working. On the wrapper the rotation runs on the compositor.
   if (state === 'working' || state === 'stalled') {
     return (
-      <svg
+      <span
         aria-hidden="true"
         className={cn('portal-indicator-glyph portal-indicator-spin', className)}
         data-glyph="spinner"
         style={{ animationDelay: spinDelay }}
-        viewBox="0 0 10 10"
       >
-        <circle cx="5" cy="5" fill="none" r="4" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.6" />
-        <path d="M5 1a4 4 0 0 1 4 4" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" />
-      </svg>
+        <svg className="portal-indicator-art" viewBox="0 0 10 10">
+          <circle cx="5" cy="5" fill="none" r="4" stroke="currentColor" strokeOpacity="0.25" strokeWidth="1.6" />
+          <path d="M5 1a4 4 0 0 1 4 4" fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="1.6" />
+        </svg>
+      </span>
     )
   }
 
   if (state === 'delegating' || state === 'background') {
     return (
-      <svg
+      <span
         aria-hidden="true"
         className={cn('portal-indicator-glyph portal-indicator-orbit', className)}
         data-glyph="orbit"
         style={{ animationDelay: orbitDelay }}
-        viewBox="0 0 10 10"
       >
-        <circle
-          cx="5"
-          cy="5"
-          fill="none"
-          r="3.8"
-          stroke="currentColor"
-          strokeDasharray="1.6 2.4"
-          strokeLinecap="round"
-          strokeWidth="1.6"
-        />
-      </svg>
+        <svg className="portal-indicator-art" viewBox="0 0 10 10">
+          <circle
+            cx="5"
+            cy="5"
+            fill="none"
+            r="3.8"
+            stroke="currentColor"
+            strokeDasharray="1.6 2.4"
+            strokeLinecap="round"
+            strokeWidth="1.6"
+          />
+        </svg>
+      </span>
     )
   }
 
